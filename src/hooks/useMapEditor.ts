@@ -33,41 +33,64 @@ export function useMapEditor(rosbridgeUrl: string) {
   /**
    * Convert OccupancyGrid message to ImageData for Canvas
    */
+  /**
+   * Convert OccupancyGrid message to ImageData for Canvas
+   */
   const gridToImageData = useCallback((msg: any): ImageData | null => {
     if (!msg || !msg.info || !msg.data) return null;
 
     const width = msg.info.width;
     const height = msg.info.height;
-    const data = msg.data;
+    let data = msg.data;
     
+    // Handle Base64 encoded data (common in rosbridge for large arrays)
+    if (typeof data === 'string') {
+      const binaryString = atob(data);
+      const len = binaryString.length;
+      const bytes = new Int8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      data = bytes;
+    }
+
     // Create ImageData
     const imageData = new ImageData(width, height);
     const buf = imageData.data;
 
-    // Flip Y-axis? ROS maps usually start bottom-left, Canvas starts top-left.
-    // Standard map_server PGM loading might align them. 
-    // Usually we need to flip rows if we want "up" to be "up".
-    // For now, let's assume direct mapping and fix if inverted.
-    
-    for (let i = 0; i < data.length; i++) {
-      const val = data[i];
+    // Iterate
+    for (let i = 0; i < width * height; i++) {
+      // Safety check for data length
+      const val = (i < data.length) ? data[i] : UNKNOWN; 
       const offset = i * 4;
       
-      if (val === OCCUPIED) {
-        buf[offset] = COLOR_OCCUPIED.r;
-        buf[offset + 1] = COLOR_OCCUPIED.g;
-        buf[offset + 2] = COLOR_OCCUPIED.b;
-        buf[offset + 3] = COLOR_OCCUPIED.a;
-      } else if (val === FREE) {
-        buf[offset] = COLOR_FREE.r;
-        buf[offset + 1] = COLOR_FREE.g;
-        buf[offset + 2] = COLOR_FREE.b;
-        buf[offset + 3] = COLOR_FREE.a;
+      // MapViewer-like Logic:
+      // val = -1 (Unknown) -> Gray
+      // val = 0 (Free) -> White
+      // val = 100 (Occupied) -> Black
+      // val 1..99 -> Grayscale (Probability)
+      
+      if (val === -1) {
+         // Unknown (Gray)
+         buf[offset] = COLOR_UNKNOWN.r;
+         buf[offset + 1] = COLOR_UNKNOWN.g;
+         buf[offset + 2] = COLOR_UNKNOWN.b;
+         buf[offset + 3] = COLOR_UNKNOWN.a;
+      } else if (val === 0) {
+         // Free (White)
+         buf[offset] = COLOR_FREE.r;
+         buf[offset + 1] = COLOR_FREE.g;
+         buf[offset + 2] = COLOR_FREE.b;
+         buf[offset + 3] = COLOR_FREE.a;
       } else {
-        buf[offset] = COLOR_UNKNOWN.r;
-        buf[offset + 1] = COLOR_UNKNOWN.g;
-        buf[offset + 2] = COLOR_UNKNOWN.b;
-        buf[offset + 3] = COLOR_UNKNOWN.a;
+         // Occupied (Black) - simplified for Editor (Binary)
+         // Even if probability is 50%, we treat as obstacle for editing clarity?
+         // Or threshold? Standard is > 65.
+         // Let's force Black for visibility.
+         buf[offset] = COLOR_OCCUPIED.r;
+         buf[offset + 1] = COLOR_OCCUPIED.g;
+         buf[offset + 2] = COLOR_OCCUPIED.b;
+         buf[offset + 3] = COLOR_OCCUPIED.a;
       }
     }
 
@@ -82,30 +105,17 @@ export function useMapEditor(rosbridgeUrl: string) {
     const gridData = new Array(width * height);
 
     for (let i = 0; i < width * height; i++) {
-      const offset = i * 4;
-      const r = data[offset];
-      const g = data[offset + 1];
-      const b = data[offset + 2];
-      // const a = data[offset + 3];
-
-      // Simple thresholding
-      // Blackish -> Occupied
-      // Whiteish -> Free
-      // Grayish -> Unknown
-      
-      // If R, G, B are low (< 50) -> Occupied
-      // If R, G, B are high (> 200) -> Free
-      // Else -> Unknown
-      
-      if (r < 100 && g < 100 && b < 100) {
-        gridData[i] = OCCUPIED;
-      } else if (r > 200 && g > 200 && b > 200) {
-        gridData[i] = FREE;
-      } else {
-        gridData[i] = UNKNOWN;
-      }
+        const offset = i * 4;
+        const r = data[offset];
+        // Thresholding
+        if (r < 128) {
+            gridData[i] = OCCUPIED;
+        } else if (r > 200) {
+            gridData[i] = FREE;
+        } else {
+            gridData[i] = UNKNOWN;
+        }
     }
-    
     return gridData;
   }, []);
 
