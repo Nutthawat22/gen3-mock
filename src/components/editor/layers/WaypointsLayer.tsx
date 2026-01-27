@@ -33,13 +33,9 @@ export const WaypointsLayer: React.FC<WaypointsLayerProps> = ({
                         key={wp.id}
                         x={x}
                         y={y}
-                        draggable
                         onClick={(e) => {
                             e.cancelBubble = true;
                             onSelect(wp.id);
-                        }}
-                        onDragEnd={(e) => {
-                            onDragMove(wp.id, { x: e.target.x(), y: e.target.y() });
                         }}
                     >
                         {/* Waypoint Marker */}

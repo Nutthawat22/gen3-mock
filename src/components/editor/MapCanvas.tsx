@@ -20,7 +20,10 @@ interface MapCanvasProps {
     onPathSelect: (id: string) => void;
     onZoneSelect: (id: string) => void;
     onZoneVertexDrag: (id: string, idx: number, pos: { x: number, y: number }) => void;
-    onCanvasClick: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+    // Granular events for drag-to-rotate
+    onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+    onMouseMove: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+    onMouseUp: (e: Konva.KonvaEventObject<MouseEvent>) => void;
 }
 
 export const MapCanvas: React.FC<MapCanvasProps> = ({
@@ -36,7 +39,9 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     onPathSelect,
     onZoneSelect,
     onZoneVertexDrag,
-    onCanvasClick
+    onMouseDown,
+    onMouseMove,
+    onMouseUp
 }) => {
     const stageRef = useRef<Konva.Stage>(null);
     const [scale, setScale] = useState(1);
@@ -114,7 +119,9 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 draggable={mode === 'pan'}
                 onWheel={handleWheel}
                 ref={stageRef}
-                onClick={onCanvasClick}
+                onMouseDown={onMouseDown}
+                onMouseMove={onMouseMove}
+                onMouseUp={onMouseUp}
                 onDragEnd={(e) => {
                     if (e.target === stageRef.current) {
                         setPosition({ x: e.target.x(), y: e.target.y() });

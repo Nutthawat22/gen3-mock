@@ -282,27 +282,52 @@ export const MapEditor: React.FC = () => {
         }
     };
 
+    // Interaction State
+    const [isDragging, setIsDragging] = useState(false);
+    const [activeWaypointId, setActiveWaypointId] = useState<string | null>(null);
+
     // Canvas Interactions
-    const handleCanvasClick = (e: Konva.KonvaEventObject<MouseEvent>) => {
-        // If Stage click, deselect unless adding
-        if (state.mode === 'select') {
-            dispatch({ type: 'SELECT_ITEM', payload: { id: null, type: null } });
+    const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+        // Only handle specific modes
+        if (state.mode === 'select' || state.mode === 'pan') {
+            // If Stage click in select mode, deselect
+            if (e.target === e.target.getStage()) {
+                dispatch({ type: 'SELECT_ITEM', payload: { id: null, type: null } });
+            }
             return;
         }
 
-        if (state.mode === 'add-waypoint' || state.mode === 'draw-path') {
-            const stage = e.target.getStage();
-            if (!stage) return;
-
-            const pointer = stage.getRelativePointerPosition();
-            if (!pointer) return;
-
-            const { width, height } = state.annotations.mapMetadata;
+        const stage = e.target.getStage();
+        if (!stage) return;
+        const pointer = stage.getRelativePointerPosition();
+        if (!pointer) return;
+        const { width, height } = state.annotations.mapMetadata;
+        // Basic bounds check
+        if (state.annotations.mapMetadata.width > 0) {
             if (pointer.x < 0 || pointer.x > width || pointer.y < 0 || pointer.y > height) return;
+        }
 
-            const worldPos = pixelToWorld({ x: pointer.x, y: pointer.y }, state.annotations.mapMetadata);
+        const worldPos = pixelToWorld({ x: pointer.x, y: pointer.y }, state.annotations.mapMetadata);
 
-            // Create Waypoint
+        if (state.mode === 'add-waypoint') {
+            // Create Waypoint immediately
+            const newWaypoint: Waypoint = {
+                id: uuidv4(),
+                name: `Pt ${state.annotations.waypoints.length + 1}`,
+                position: worldPos,
+                orientation: 0, // Default 0
+                type: 'standard'
+            };
+
+            dispatch({ type: 'ADD_WAYPOINT', payload: newWaypoint });
+            setActiveWaypointId(newWaypoint.id);
+            setIsDragging(true); // Start drag-to-rotate
+        } else if (state.mode === 'draw-path') {
+            // ... Path logic (click based, usually)
+            // For path, we might want simple click. 
+            // But if we want consistent API, we do on MouseDown.
+
+            // Create Waypoint for path
             const newWaypoint: Waypoint = {
                 id: uuidv4(),
                 name: `Pt ${state.annotations.waypoints.length + 1}`,
@@ -312,28 +337,15 @@ export const MapEditor: React.FC = () => {
             };
 
             dispatch({ type: 'ADD_WAYPOINT', payload: newWaypoint });
-
-            // If in Draw Path mode, also add to current path
-            if (state.mode === 'draw-path') {
-                addToCurrentPath(newWaypoint.id);
-            }
-        }
-
-        if (state.mode === 'draw-zone') {
-            const stage = e.target.getStage();
-            if (!stage) return;
-            const pointer = stage.getRelativePointerPosition();
-            if (!pointer) return;
-            const worldPos = pixelToWorld({ x: pointer.x, y: pointer.y }, state.annotations.mapMetadata);
-
-            // If a zone is selected, add point to it
+            addToCurrentPath(newWaypoint.id);
+        } else if (state.mode === 'draw-zone') {
+            // Zone logic
             if (state.selectedId && state.selectedType === 'zone') {
                 dispatch({
                     type: 'ADD_ZONE_POINT',
                     payload: { id: state.selectedId, point: worldPos }
                 });
             } else {
-                // Create new Zone
                 const newZone: Zone = {
                     id: uuidv4(),
                     name: `Zone ${state.annotations.zones.length + 1}`,
@@ -343,6 +355,50 @@ export const MapEditor: React.FC = () => {
                 };
                 dispatch({ type: 'ADD_ZONE', payload: newZone });
             }
+        }
+    };
+
+    const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
+        if (!isDragging || !activeWaypointId || state.mode !== 'add-waypoint') return;
+
+        const stage = e.target.getStage();
+        if (!stage) return;
+        const pointer = stage.getRelativePointerPosition();
+        if (!pointer) return;
+
+        // Calculate angle from waypoint pos to current mouse pos
+        // We need the waypoint's pixel position.
+        // Option A: Look it up from state.
+        const wp = state.annotations.waypoints.find(w => w.id === activeWaypointId);
+        if (!wp) return;
+
+        // We need to convert WP world pos back to pixel to calculate angle in screen space?
+        // Or convert pointer to world and calculate in world space.
+        // Let's do world space for consistency with ROS coordinates.
+        const worldPointer = pixelToWorld({ x: pointer.x, y: pointer.y }, state.annotations.mapMetadata);
+
+        // ROS Theta: atan2(dy, dx)
+        const dx = worldPointer.x - wp.position.x;
+        const dy = worldPointer.y - wp.position.y;
+        const theta = Math.atan2(dy, dx);
+
+        dispatch({
+            type: 'UPDATE_WAYPOINT',
+            payload: {
+                id: activeWaypointId,
+                updates: { orientation: theta }
+            }
+        });
+    };
+
+    const handleMouseUp = (_e: Konva.KonvaEventObject<MouseEvent>) => {
+        if (state.mode === 'add-waypoint' && isDragging) {
+            setIsDragging(false);
+            setActiveWaypointId(null);
+            // Optionally switch to 'select' mode or stay in 'add-waypoint'?
+            // Usually stay in add mode for multiple points, 
+            // but for "Drag to rotate" it implies a deliberate action.
+            // Let's stay in add mode.
         }
     };
 
@@ -527,7 +583,9 @@ export const MapEditor: React.FC = () => {
                         onPathSelect={handlePathSelect}
                         onZoneSelect={handleZoneSelect}
                         onZoneVertexDrag={handleZoneVertexDrag}
-                        onCanvasClick={handleCanvasClick}
+                        onMouseDown={handleMouseDown}
+                        onMouseMove={handleMouseMove}
+                        onMouseUp={handleMouseUp}
                     />
                 </div>
 
