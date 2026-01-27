@@ -17,7 +17,6 @@ export const WaypointsLayer: React.FC<WaypointsLayerProps> = ({
     metadata,
     selectedId,
     onSelect,
-    onDragMove
 }) => {
     return (
         <Layer>
