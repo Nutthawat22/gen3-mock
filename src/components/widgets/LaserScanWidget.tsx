@@ -1,5 +1,5 @@
-import { Card } from '../Card';
-import { DataRow } from '../DataRow';
+import { Card } from '../common/Card';
+import { DataRow } from '../common/DataRow';
 import type { CSSProperties } from 'react';
 
 interface LaserScanWidgetProps {

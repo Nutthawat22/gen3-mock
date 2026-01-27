@@ -1,4 +1,4 @@
-import { MapViewer } from '../MapViewer';
+import { MapViewer } from '../map/MapViewer';
 import type { CSSProperties } from 'react';
 
 interface MapWidgetProps {

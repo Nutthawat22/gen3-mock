@@ -1,4 +1,4 @@
-import { MapManagerPanel } from '../MapManagerPanel';
+import { MapManagerPanel } from '../map/MapManagerPanel';
 import type { CSSProperties } from 'react';
 
 interface MapManagerWidgetProps {

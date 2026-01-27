@@ -1,4 +1,4 @@
-import type { EditorState, MapMetadata, Waypoint, Path, Zone } from '../types/map-editor.types';
+import type { EditorState, MapMetadata, Path } from '../../types/map-editor.types';
 import yaml from 'js-yaml';
 
 // Helper to write a file to a directory handle

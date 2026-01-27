@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layer, Line, Arrow, Group } from 'react-konva';
+import { Layer, Line, Group } from 'react-konva';
 import type { Path, MapMetadata, Waypoint } from '../../../types/map-editor.types';
 import { worldToPixel } from '../../../utils/mapTransforms';
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useMapManager } from '../hooks/useMapManager';
-import { Card } from './Card';
+import { useMapManager } from '../../hooks/useMapManager';
+import { Card } from '../common/Card';
 import type { CSSProperties } from 'react';
 
 interface MapManagerPanelProps {

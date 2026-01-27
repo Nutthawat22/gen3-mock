@@ -6,7 +6,7 @@ import { MapCanvas } from './MapCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import type { EditorState, MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
 import { pixelToWorld } from '../../utils/mapTransforms';
-import { exportRobotConfig } from '../../utils/exportUtils';
+import { exportRobotConfig } from '../../shared/utils/exportUtils';
 
 // Initial State
 const initialState: EditorState = {
@@ -593,7 +593,7 @@ function parsePGM(buffer: ArrayBuffer) {
     }
     const width = parseInt(widthStr);
     const height = parseInt(readWord());
-    const maxVal = parseInt(readWord());
+    parseInt(readWord());
 
     if (offset < view.byteLength && view.getUint8(offset) <= 32) {
         offset++;

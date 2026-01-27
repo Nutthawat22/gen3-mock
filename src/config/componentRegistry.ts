@@ -7,7 +7,7 @@ import { MapWidget } from '../components/widgets/MapWidget';
 import { FleetMapWidget } from '../components/widgets/FleetMapWidget';
 import { ConnectionWidget } from '../components/widgets/ConnectionWidget';
 import { MapManagerWidget } from '../components/widgets/MapManagerWidget';
-import { Joystick } from '../components/Joystick';
+import { Joystick } from '../components/widgets/Joystick';
 
 export const COMPONENT_REGISTRY: ComponentDefinition[] = [
   {

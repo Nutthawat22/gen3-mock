@@ -1,11 +1,11 @@
 import { useEffect, useState, useRef } from 'react';
-import { useFoxglove } from './hooks/useFoxglove';
+import { useFoxglove } from './services/ros/useFoxglove';
 import { useLayoutState } from './hooks/useLayoutState';
-import { ComponentLibrary } from './components/ComponentLibrary';
-import { DashboardCanvas } from './components/DashboardCanvas';
-import { DashboardToolbar } from './components/DashboardToolbar';
-import { NavigationSidebar } from './components/NavigationSidebar';
-import { MapCustomPage } from './components/MapCustomPage';
+import { ComponentLibrary } from './components/dashboard/ComponentLibrary';
+import { DashboardCanvas } from './components/dashboard/DashboardCanvas';
+import { DashboardToolbar } from './components/layout/DashboardToolbar';
+import { NavigationSidebar } from './components/layout/NavigationSidebar';
+import { MapCustomPage } from './pages/MapCustomPage';
 
 const ROBOT_COLORS = ['#00ff00', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
@@ -13,7 +13,7 @@ function App() {
   const { connected, error, channels, subscribe } = useFoxglove('ws://localhost:8765');
   const { layout, addComponent, removeComponent, updateLayout, resetLayout } = useLayoutState();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activePage, setActivePage] = useState<import('./components/NavigationSidebar').Page>('view');
+  const [activePage, setActivePage] = useState<import('./components/layout/NavigationSidebar').Page>('view');
 
   const [robotsData, setRobotsData] = useState<Map<string, any>>(new Map());
   const [detectedRobots, setDetectedRobots] = useState<string[]>([]);

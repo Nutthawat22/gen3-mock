@@ -1,7 +1,7 @@
 import React from 'react';
 import { Layer, Line, Circle, Group } from 'react-konva';
-import type { Zone, MapMetadata, Point } from '../../../types/map-editor.types';
-import { worldToPixel, pixelToWorld } from '../../../utils/mapTransforms';
+import type { Zone, MapMetadata } from '../../../types/map-editor.types';
+import { worldToPixel } from '../../../utils/mapTransforms';
 
 interface ZonesLayerProps {
     zones: Zone[];
@@ -71,7 +71,7 @@ export const ZonesLayer: React.FC<ZonesLayerProps> = ({
                                     stroke="#3B82F6"
                                     strokeWidth={1}
                                     draggable
-                                    onDragMove={(e) => {
+                                    onDragMove={() => {
                                         // Update logic
                                         // This might be high frequency, handled by parent
                                     }}

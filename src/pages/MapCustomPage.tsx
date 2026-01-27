@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapEditor } from './MapEditor';
+import { MapEditor } from '../components/editor/MapEditor';
 
 // Define props for MapCustomPage if needed, or leave empty
 interface MapCustomPageProps {
