@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { useFoxglove } from './services/ros/useFoxglove';
+import { useROSBridge } from './services/ros/useROSBridge';
 import { useLayoutState } from './hooks/useLayoutState';
 import { ComponentLibrary } from './components/dashboard/ComponentLibrary';
 import { DashboardCanvas } from './components/dashboard/DashboardCanvas';
@@ -10,7 +10,7 @@ import { MapCustomPage } from './pages/MapCustomPage';
 const ROBOT_COLORS = ['#00ff00', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
 function App() {
-  const { connected, error, channels, subscribe } = useFoxglove('ws://localhost:8765');
+  const { connected, error, channels, subscribe } = useROSBridge('ws://localhost:9090');
   const { layout, addComponent, removeComponent, updateLayout, resetLayout } = useLayoutState();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activePage, setActivePage] = useState<import('./components/layout/NavigationSidebar').Page>('view');
@@ -97,13 +97,13 @@ function App() {
         const odomTopic = robotNamespace === 'default' ? '/odom' : `/${robotNamespace}/odom`;
         subscribe(odomTopic, (data) => {
           robotsDataRef.current.set(robotNamespace, data);
-        }, 50);
+        });
       });
 
       // Use first robot for scan/camera
       const firstRobot = detectedRobots[0];
       const scanTopic = firstRobot === 'default' ? '/scan' : `/${firstRobot}/scan`;
-      subscribe(scanTopic, (data) => { scanDataRef.current = data; }, 100);
+      subscribe(scanTopic, (data) => { scanDataRef.current = data; });
 
     }
 

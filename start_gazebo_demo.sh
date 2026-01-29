@@ -7,7 +7,7 @@ source /opt/ros/jazzy/setup.bash
 export TURTLEBOT3_MODEL=waffle
 export GAZEBO_MODEL_PATH=$GAZEBO_MODEL_PATH:/opt/ros/jazzy/share/turtlebot3_gazebo/models
 
-echo "🚀 Starting Gazebo + SLAM + RViz2 + Foxglove Bridge (NO NAV2)..."
+echo "🚀 Starting Gazebo + SLAM + RViz2 + ROSBridge (NO NAV2)..."
 
 # Create SLAM config file
 echo "📝 Creating SLAM configuration..."
@@ -140,18 +140,7 @@ rviz2 > /tmp/rviz.log 2>&1 &
 RVIZ_PID=$!
 sleep 3
 
-# 5. Launch Foxglove Bridge
-echo "🌐 Starting Foxglove Bridge on port 8765..."
-ros2 run foxglove_bridge foxglove_bridge --ros-args \
-  -p port:=8765 \
-  -p address:=0.0.0.0 \
-  -p send_buffer_limit:=10000000 \
-  -p use_compression:=false \
-  -p capabilities:='["clientPublish","connectionGraph","assets"]' \
-  -p topic_whitelist:='[".*"]' \
-  > /tmp/foxglove.log 2>&1 &
-BRIDGE_PID=$!
-sleep 2
+
 
 echo "🌉 Starting ROSBridge on port 9090..."
 ros2 launch rosbridge_server rosbridge_websocket_launch.xml delay_between_messages:=0.0 > /tmp/rosbridge.log 2>&1 &
@@ -164,12 +153,11 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "  Gazebo PID:   $GAZEBO_PID"
 echo "  SLAM PID:     $SLAM_PID"
 echo "  RViz2 PID:    $RVIZ_PID"
-echo "  Bridge PID:   $BRIDGE_PID"
 echo "  ROSBridge PID: $ROSBRIDGE_PID"
 echo "  Map Saver PID: $MAP_SAVER_PID"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
-echo "📍 Foxglove Bridge: ws://localhost:8765"
+echo "📍 ROSBridge: ws://localhost:9090"
 echo "🏠 Using HOUSE world - much more complex!"
 echo "🗺️  SLAM updating map at 2 Hz (every 0.5s)"
 echo "⚠️  Nav2 is DISABLED - use joystick for manual control"
@@ -182,19 +170,18 @@ echo "🔍 View logs:"
 echo "   Gazebo:    tail -f /tmp/gazebo.log"
 echo "   SLAM:      tail -f /tmp/slam.log"
 echo "   RViz2:     tail -f /tmp/rviz.log"
-echo "   Foxglove:  tail -f /tmp/foxglove.log"
 echo "   ROSBridge: tail -f /tmp/rosbridge.log"
 echo ""
 echo "💾 To save the map:"
 echo "   ros2 run nav2_map_server map_saver_cli -f my_house_map"
 echo ""
 echo "🛑 To stop all processes:"
-echo "   kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $BRIDGE_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID"
+echo "   kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID"
 echo "   OR press Ctrl+C"
 echo ""
 
 # Keep script running and forward Ctrl+C
-trap "echo '🛑 Stopping all...'; kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID $BRIDGE_PID 2>/dev/null; rm -f /tmp/slam_config.yaml; exit" INT TERM
+trap "echo '🛑 Stopping all...'; kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID 2>/dev/null; rm -f /tmp/slam_config.yaml; exit" INT TERM
 
 # Wait for all background processes
 wait

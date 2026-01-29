@@ -10,9 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@foxglove/rosmsg": "^5.0.5",
-    "@foxglove/rosmsg2-serialization": "^3.0.3",
-    "@foxglove/ws-protocol": "^0.8.0",
     "js-yaml": "^4.1.1",
     "jszip": "^3.10.1",
     "konva": "^10.2.0",
