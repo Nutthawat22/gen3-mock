@@ -17,4 +17,15 @@ export default defineConfig({
       '@pages': '/src/pages',
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-konva': ['konva', 'react-konva', 'use-image'],
+          'vendor-ui': ['lucide-react', 'react-grid-layout'],
+        },
+      },
+    },
+  },
 })
