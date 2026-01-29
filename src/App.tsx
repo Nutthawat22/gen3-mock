@@ -59,19 +59,6 @@ function App() {
   const robotsDataRef = useRef<Map<string, any>>(new Map());
   const scanDataRef = useRef<any>(null);
 
-
-  // Debug FPS
-  const renderCountRef = useRef(0);
-  renderCountRef.current++;
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      console.log(`🖥️ UI FPS: ${renderCountRef.current}`);
-      renderCountRef.current = 0;
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
   // Throttled update loop (10Hz) to prevent UI lag
   useEffect(() => {
     const interval = setInterval(() => {

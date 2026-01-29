@@ -10,12 +10,14 @@ interface MapManagerPanelProps {
 export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
     const { saveMap, loadMap, loading, lastAction, connected } = useMapManager({ rosbridgeUrl });
     const [mapName, setMapName] = useState('');
+    const [actionType, setActionType] = useState<'save' | 'load' | null>(null);
 
     const handleSave = () => {
         if (!mapName.trim()) {
             alert('Please enter a map name');
             return;
         }
+        setActionType('save');
         saveMap(mapName);
     };
 
@@ -24,6 +26,7 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
             alert('Please enter a map name');
             return;
         }
+        setActionType('load');
         loadMap(mapName);
     };
 
@@ -62,7 +65,7 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
                         backgroundColor: connected && mapName.trim() && !loading ? '#10b981' : '#334155'
                     }}
                 >
-                    {loading ? '⏳ Saving...' : '💾 Save'}
+                    {loading && actionType === 'save' ? '⏳ Saving...' : '💾 Save'}
                 </button>
                 <button
                     onClick={handleLoad}
@@ -72,7 +75,7 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
                         backgroundColor: connected && mapName.trim() && !loading ? '#3b82f6' : '#334155'
                     }}
                 >
-                    📂 Load
+                    {loading && actionType === 'load' ? '⏳ Loading...' : '📂 Load'}
                 </button>
             </div>
 
@@ -85,7 +88,7 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
             <div style={helpStyle}>
                 <div style={{ fontSize: '10px', color: '#64748b' }}>
                     Maps saved to: ~/maps/<br />
-                    Files: .posegraph + .data
+                    Files: .posegraph + .data + .pgm
                 </div>
             </div>
         </Card>
