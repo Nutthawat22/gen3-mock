@@ -490,13 +490,13 @@ export const MapEditor: React.FC = () => {
     }, [dispatch]);
 
     return (
-        <div className="flex flex-col h-full bg-gray-900 text-white">
-            {/* Toolbar */}
-            <div className="bg-gray-800 p-2 flex gap-4 items-center shadow border-b border-gray-700">
-                <h1 className="font-bold text-lg mr-4">Map Editor</h1>
+        <div className="h-screen w-full flex flex-col bg-gray-900 text-white overflow-hidden">
+            {/* Header */}
+            <header className="h-14 flex-none bg-gray-800 border-b border-gray-700 flex items-center px-4 gap-4 z-10">
+                <h1 className="font-bold text-lg mr-2 whitespace-nowrap">Map Editor</h1>
 
-                <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-400">Map:</span>
+                {/* File Controls */}
+                <div className="flex items-center gap-2 border-r border-gray-600 pr-4">
                     <input
                         type="file"
                         multiple
@@ -504,72 +504,56 @@ export const MapEditor: React.FC = () => {
                         onChange={handleFileUpload}
                         className="text-xs text-gray-300 w-48 file:mr-2 file:py-0.5 file:px-2 file:rounded file:bg-gray-700 file:text-white"
                     />
-                    <button
-                        onClick={handleSaveJSON}
-                        className="text-xs bg-green-700 hover:bg-green-600 px-2 py-1 rounded"
-                        title="Save Annotations JSON"
-                    >
+                    <button onClick={handleSaveJSON} className="text-xs bg-green-700 hover:bg-green-600 px-2 py-1 rounded text-white" title="Save JSON">
                         💾 JSON
                     </button>
-                    <button
-                        onClick={handleExportConfig}
-                        className="text-xs bg-purple-700 hover:bg-purple-600 px-2 py-1 rounded flex items-center gap-1"
-                        title="Export Robot Configuration Folder"
-                    >
-                        📂 Export Config
+                    <button onClick={handleExportConfig} className="text-xs bg-purple-700 hover:bg-purple-600 px-2 py-1 rounded text-white" title="Export Config">
+                        📂 Export
                     </button>
                 </div>
 
-                <div className="w-px h-6 bg-gray-600 mx-2"></div>
-
-                <div className="flex gap-1">
-                    <button
-                        onClick={() => dispatch({ type: 'SET_MODE', payload: 'pan' })}
-                        className={`px-3 py-1 rounded text-sm flex items-center gap-1 ${state.mode === 'pan' ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                    >
-                        ✋ Pan
-                    </button>
-                    <button
-                        onClick={() => dispatch({ type: 'SET_MODE', payload: 'select' })}
-                        className={`px-3 py-1 rounded text-sm flex items-center gap-1 ${state.mode === 'select' ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                    >
-                        🖱️ Select
-                    </button>
-                    <button
-                        onClick={() => dispatch({ type: 'SET_MODE', payload: 'add-waypoint' })}
-                        className={`px-3 py-1 rounded text-sm flex items-center gap-1 ${state.mode === 'add-waypoint' ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                    >
-                        📍 Point
-                    </button>
-                    <button
-                        onClick={() => dispatch({ type: 'SET_MODE', payload: 'draw-path' })}
-                        className={`px-3 py-1 rounded text-sm flex items-center gap-1 ${state.mode === 'draw-path' ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                    >
-                        polyline Path
-                    </button>
-                    <button
-                        onClick={() => dispatch({ type: 'SET_MODE', payload: 'draw-zone' })}
-                        className={`px-3 py-1 rounded text-sm flex items-center gap-1 ${state.mode === 'draw-zone' ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                    >
-                        ⬠ Zone
-                    </button>
+                {/* Toolbar */}
+                <div className="flex-1 flex gap-1 overflow-x-auto">
+                    {[
+                        { id: 'pan', label: '✋ Pan', mode: 'pan' },
+                        { id: 'select', label: '🖱️ Select', mode: 'select' },
+                        { id: 'point', label: '📍 Point', mode: 'add-waypoint' },
+                        { id: 'path', label: '〰️ Path', mode: 'draw-path' },
+                        { id: 'zone', label: '⬠ Zone', mode: 'draw-zone' },
+                    ].map((tool) => (
+                        <button
+                            key={tool.id}
+                            onClick={() => dispatch({ type: 'SET_MODE', payload: tool.mode })}
+                            className={`px-3 py-1 rounded text-sm flex items-center gap-1 whitespace-nowrap transition-colors ${state.mode === tool.mode
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-gray-700 text-gray-200 hover:bg-gray-600'
+                                }`}
+                        >
+                            {tool.label}
+                        </button>
+                    ))}
                 </div>
 
-                <div className="w-px h-6 bg-gray-600 mx-2"></div>
+                {/* Actions */}
+                <div className="flex-none">
+                    <button
+                        onClick={handleDelete}
+                        disabled={!state.selectedId}
+                        className="px-4 py-1.5 rounded text-sm bg-red-600 hover:bg-red-500 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        Delete
+                    </button>
+                </div>
+            </header>
 
-                <button
-                    onClick={handleDelete}
-                    disabled={!state.selectedId}
-                    className="px-3 py-1 rounded text-sm bg-red-600 hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    Delete
-                </button>
-            </div>
+            {/* Main Content Area */}
+            <main
+                className="flex-1 flex flex-row overflow-hidden relative"
+                style={{ display: 'flex', flexDirection: 'row' }} // Force flex layout
+            >
 
-            {/* Main Content */}
-            <div className="flex-1 relative overflow-hidden flex">
-                {/* Canvas Area */}
-                <div className="flex-1 relative bg-gray-950">
+                {/* Left: Map Canvas (Flexible Width) */}
+                <div className="flex-1 relative bg-black min-w-0">
                     <MapCanvas
                         image={pgmUrl}
                         metadata={state.annotations.mapMetadata.width > 0 ? state.annotations.mapMetadata : null}
@@ -589,25 +573,39 @@ export const MapEditor: React.FC = () => {
                     />
                 </div>
 
-                {/* Properties Panel */}
-                {state.selectedId && state.selectedType && (
-                    <PropertiesPanel
-                        selectedId={state.selectedId}
-                        selectedType={state.selectedType}
-                        annotations={state.annotations}
-                        onUpdate={(id: string, updates: any) => {
-                            if (state.selectedType === 'waypoint') {
-                                dispatch({ type: 'UPDATE_WAYPOINT', payload: { id, updates } });
-                            } else if (state.selectedType === 'path') {
-                                dispatch({ type: 'UPDATE_PATH', payload: { id, updates } });
-                            } else if (state.selectedType === 'zone') {
-                                dispatch({ type: 'UPDATE_ZONE', payload: { id, updates } });
-                            }
-                        }}
-                        onDelete={handleDelete}
-                    />
-                )}
-            </div>
+                {/* Right: Properties Panel (Fixed Width) */}
+                <aside
+                    className="w-80 flex-none bg-gray-800 border-l border-gray-700 overflow-y-auto flex flex-col z-20 shadow-xl"
+                    style={{ width: '20rem', flex: 'none' }} // Force fixed width
+                >
+                    {state.selectedId && state.selectedType ? (
+                        <PropertiesPanel
+                            selectedId={state.selectedId}
+                            selectedType={state.selectedType}
+                            annotations={state.annotations}
+                            onUpdate={(id: string, updates: any) => {
+                                if (state.selectedType === 'waypoint') {
+                                    dispatch({ type: 'UPDATE_WAYPOINT', payload: { id, updates } });
+                                } else if (state.selectedType === 'path') {
+                                    dispatch({ type: 'UPDATE_PATH', payload: { id, updates } });
+                                } else if (state.selectedType === 'zone') {
+                                    dispatch({ type: 'UPDATE_ZONE', payload: { id, updates } });
+                                }
+                            }}
+                            onDelete={handleDelete}
+                        />
+                    ) : (
+                        <div className="flex flex-col items-center justify-center h-full text-gray-500 p-8 text-center select-none">
+                            <span className="text-4xl mb-4 opacity-50">👆</span>
+                            <p className="font-medium mb-2">No Selection</p>
+                            <p className="text-sm opacity-70">
+                                Select an item on the map to view properties.
+                            </p>
+                        </div>
+                    )}
+                </aside>
+
+            </main>
         </div>
     );
 };

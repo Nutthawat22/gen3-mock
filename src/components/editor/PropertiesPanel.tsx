@@ -25,7 +25,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
     if (!item) return <div className="p-4 text-gray-500">Item not found</div>;
 
     return (
-        <div className="w-64 bg-gray-800 border-l border-gray-700 p-4 overflow-y-auto flex flex-col h-full">
+        <div className="w-full p-4 overflow-y-auto flex flex-col h-full">
             <h3 className="font-bold mb-4 text-white border-b border-gray-700 pb-2">
                 {selectedType.charAt(0).toUpperCase() + selectedType.slice(1)} Properties
             </h3>

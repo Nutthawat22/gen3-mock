@@ -20,7 +20,6 @@ interface MapCanvasProps {
     onPathSelect: (id: string) => void;
     onZoneSelect: (id: string) => void;
     onZoneVertexDrag: (id: string, idx: number, pos: { x: number, y: number }) => void;
-    // Granular events for drag-to-rotate
     onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     onMouseMove: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     onMouseUp: (e: Konva.KonvaEventObject<MouseEvent>) => void;
@@ -47,25 +46,41 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
 
-    // Auto-fit map when loaded
+    const containerRef = useRef<HTMLDivElement>(null);
+    const [dimensions, setDimensions] = useState({
+        width: window.innerWidth - 320 - 48,
+        height: window.innerHeight - 56 - 48
+    });
+
+    React.useEffect(() => {
+        const handleResize = () => {
+            setDimensions({
+                width: window.innerWidth - 320 - 48,
+                height: window.innerHeight - 56 - 48
+            });
+        };
+
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
+
     React.useEffect(() => {
         if (metadata && metadata.width > 0 && metadata.height > 0) {
-            const stageWidth = window.innerWidth - 300;
-            const stageHeight = window.innerHeight;
+            const stageWidth = dimensions.width;
+            const stageHeight = dimensions.height;
 
-            const scaleX = (stageWidth - 40) / metadata.width; // 20px padding
+            const scaleX = (stageWidth - 40) / metadata.width;
             const scaleY = (stageHeight - 40) / metadata.height;
 
-            const fitScale = Math.min(scaleX, scaleY);
+            const fitScale = Math.min(scaleX, scaleY) * 0.8;
 
-            // Center the map
             const newX = (stageWidth - metadata.width * fitScale) / 2;
             const newY = (stageHeight - metadata.height * fitScale) / 2;
 
             setScale(fitScale);
             setPosition({ x: newX, y: newY });
         }
-    }, [metadata]);
+    }, [metadata, dimensions.width, dimensions.height]);
 
     if (!image || !metadata) {
         return (
@@ -94,7 +109,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
 
         const newScale = e.evt.deltaY < 0 ? oldScale * scaleBy : oldScale / scaleBy;
 
-        // Limit zoom
         if (newScale < 0.1 || newScale > 10) return;
 
         setScale(newScale);
@@ -108,10 +122,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     };
 
     return (
-        <div className="w-full h-full bg-gray-900 overflow-hidden relative">
+        <div ref={containerRef} className="w-full h-full bg-gray-900 overflow-hidden relative">
             <Stage
-                width={window.innerWidth - 300}
-                height={window.innerHeight}
+                width={dimensions.width}
+                height={dimensions.height}
                 scaleX={scale}
                 scaleY={scale}
                 x={position.x}
@@ -127,7 +141,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                         setPosition({ x: e.target.x(), y: e.target.y() });
                     }
                 }}
-                // Change cursor based on mode
                 style={{ cursor: mode === 'pan' ? 'grab' : 'crosshair' }}
             >
                 <MapLayer image={image} metadata={metadata} />
@@ -157,13 +170,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 />
 
             </Stage>
-
-            {/* Zoom Controls Overlay */}
-            <div className="absolute bottom-4 right-4 flex gap-2 pointer-events-none">
-                <div className="bg-gray-800 text-white px-2 py-1 rounded opacity-80 text-xs shadow">
-                    Zoom: {(scale * 100).toFixed(0)}%
-                </div>
-            </div>
         </div>
     );
 };
