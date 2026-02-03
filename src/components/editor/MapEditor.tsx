@@ -12,7 +12,6 @@ import { exportRobotConfig } from '../../shared/utils/exportUtils';
 
 export const MapEditor: React.FC = () => {
     const { state, dispatch } = useMapEditorState();
-    const [pgmUrl, setPgmUrl] = useState<string | null>(null);
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
@@ -66,7 +65,6 @@ export const MapEditor: React.FC = () => {
                     height: height
                 };
 
-                setPgmUrl(dataUrl);
                 dispatch({ type: 'LOAD_MAP', payload: metadata });
 
             } catch (err) {
@@ -284,6 +282,7 @@ export const MapEditor: React.FC = () => {
                         { id: 'point', label: '📍 Point', mode: 'add-waypoint' },
                         { id: 'path', label: '〰️ Path', mode: 'draw-path' },
                         { id: 'zone', label: '⬠ Zone', mode: 'draw-zone' },
+                        { id: 'brush', label: '🖌️ Brush', mode: 'brush' },
                     ].map((tool) => (
                         <button
                             key={tool.id}
@@ -319,7 +318,7 @@ export const MapEditor: React.FC = () => {
                 {/* Left: Map Canvas (Flexible Width) */}
                 <div className="flex-1 relative bg-black min-w-0">
                     <MapCanvas
-                        image={pgmUrl || state.annotations.mapMetadata.image}
+                        image={state.annotations.mapMetadata.image}
                         metadata={state.annotations.mapMetadata.width > 0 ? state.annotations.mapMetadata : null}
                         mode={state.mode}
                         waypoints={state.annotations.waypoints}
@@ -334,6 +333,9 @@ export const MapEditor: React.FC = () => {
                         onMouseDown={handleMouseDown}
                         onMouseMove={handleMouseMove}
                         onMouseUp={handleMouseUp}
+                        brushSize={state.brushSize}
+                        brushValue={state.brushValue}
+                        onMapImageUpdate={(url) => dispatch({ type: 'UPDATE_MAP_IMAGE', payload: url })}
                     />
                 </div>
 
@@ -342,7 +344,54 @@ export const MapEditor: React.FC = () => {
                     className="w-80 flex-none bg-gray-800 border-l border-gray-700 overflow-y-auto flex flex-col z-20 shadow-xl"
                     style={{ width: '20rem', flex: 'none' }} // Force fixed width
                 >
-                    {state.selectedId && state.selectedType ? (
+                    {state.mode === 'brush' ? (
+                        <div className="p-4">
+                            <h2 className="font-bold text-lg mb-4">Brush Settings</h2>
+
+                            <div className="mb-4">
+                                <label className="block text-sm text-gray-400 mb-1">Size (square px)</label>
+                                <input
+                                    type="range"
+                                    min="1"
+                                    max="5"
+                                    step="1"
+                                    value={state.brushSize}
+                                    onChange={(e) => dispatch({ type: 'SET_BRUSH_SIZE', payload: parseInt(e.target.value) })}
+                                    className="w-full"
+                                />
+                                <div className="text-right text-sm text-gray-300">{state.brushSize}px</div>
+                            </div>
+
+                            <div className="mb-4">
+                                <label className="block text-sm text-gray-400 mb-2">Type</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => dispatch({ type: 'SET_BRUSH_VALUE', payload: 0 })}
+                                        className={`flex-1 py-2 px-3 rounded text-sm border ${state.brushValue === 0
+                                            ? 'bg-black border-red-500 text-white'
+                                            : 'bg-gray-800 border-gray-600 text-gray-400 hover:bg-gray-700'
+                                            }`}
+                                    >
+                                        Occupied (Black)
+                                    </button>
+                                    <button
+                                        onClick={() => dispatch({ type: 'SET_BRUSH_VALUE', payload: 255 })}
+                                        className={`flex-1 py-2 px-3 rounded text-sm border ${state.brushValue === 255
+                                            ? 'bg-white text-black border-red-500'
+                                            : 'bg-gray-800 border-gray-600 text-gray-400 hover:bg-gray-700'
+                                            }`}
+                                    >
+                                        Free (White)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="p-3 bg-gray-800 rounded border border-gray-700 text-xs text-gray-400 mt-6">
+                                <p>ℹ️ Drawing modifies the underlying map image.</p>
+                                <p className="mt-1">Use 'Free' to erase obstacles.</p>
+                            </div>
+                        </div>
+                    ) : state.selectedId && state.selectedType ? (
                         <PropertiesPanel
                             selectedId={state.selectedId}
                             selectedType={state.selectedType}

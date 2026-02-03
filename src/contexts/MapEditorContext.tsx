@@ -25,11 +25,16 @@ const initialState: EditorState = {
         lastModified: new Date().toISOString()
     },
     history: [],
-    historyIndex: -1
+    historyIndex: -1,
+    brushSize: 5,
+    brushValue: 0
 };
 
 type Action =
     | { type: 'SET_MODE'; payload: EditorState['mode'] }
+    | { type: 'SET_BRUSH_SIZE'; payload: number }
+    | { type: 'SET_BRUSH_VALUE'; payload: number }
+    | { type: 'UPDATE_MAP_IMAGE'; payload: string }
     | { type: 'SELECT_ITEM'; payload: { id: string | null; type: 'waypoint' | 'path' | 'zone' | null } }
     | { type: 'LOAD_MAP'; payload: any }
     | { type: 'LOAD_ANNOTATIONS'; payload: any }
@@ -49,6 +54,21 @@ function editorReducer(state: EditorState, action: Action): EditorState {
     switch (action.type) {
         case 'SET_MODE':
             return { ...state, mode: action.payload };
+        case 'SET_BRUSH_SIZE':
+            return { ...state, brushSize: action.payload };
+        case 'SET_BRUSH_VALUE':
+            return { ...state, brushValue: action.payload };
+        case 'UPDATE_MAP_IMAGE':
+            return {
+                ...state,
+                annotations: {
+                    ...state.annotations,
+                    mapMetadata: {
+                        ...state.annotations.mapMetadata,
+                        image: action.payload
+                    }
+                }
+            };
         case 'SELECT_ITEM':
             return {
                 ...state,

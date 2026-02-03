@@ -23,6 +23,10 @@ interface MapCanvasProps {
     onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     onMouseMove: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     onMouseUp: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+    // Brush props
+    brushSize?: number;
+    brushValue?: number;
+    onMapImageUpdate?: (dataUrl: string) => void;
 }
 
 export const MapCanvas: React.FC<MapCanvasProps> = ({
@@ -40,9 +44,15 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     onZoneVertexDrag,
     onMouseDown,
     onMouseMove,
-    onMouseUp
+    onMouseUp,
+    brushSize = 5,
+    brushValue = 0,
+    onMapImageUpdate
 }) => {
     const stageRef = useRef<Konva.Stage>(null);
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const [canvasReady, setCanvasReady] = useState(false);
+    const [drawVersion, setDrawVersion] = useState(0); // Version counter for manual redraws
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
 
@@ -66,6 +76,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
 
     React.useEffect(() => {
         if (metadata && metadata.width > 0 && metadata.height > 0) {
+            // ... existing scale logic ...
             const stageWidth = dimensions.width;
             const stageHeight = dimensions.height;
 
@@ -81,6 +92,100 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
             setPosition({ x: newX, y: newY });
         }
     }, [metadata, dimensions.width, dimensions.height]);
+
+    // Initialize Canvas Buffer
+    React.useEffect(() => {
+        if (image && metadata && metadata.width > 0 && metadata.height > 0) {
+            const canvas = document.createElement('canvas');
+            canvas.width = metadata.width;
+            canvas.height = metadata.height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                const img = new window.Image();
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0);
+                    canvasRef.current = canvas;
+                    setCanvasReady(true);
+                };
+                img.src = image;
+            }
+        }
+    }, [image, metadata]);
+
+    // Brush Drawing Function
+    const drawLastPos = useRef<{ x: number, y: number } | null>(null);
+
+    const handleBrushDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+        if (mode !== 'brush' || !canvasRef.current) {
+            onMouseDown(e);
+            return;
+        }
+        const stage = e.target.getStage();
+        if (!stage) return;
+
+        const pointer = stage.getRelativePointerPosition();
+        if (!pointer) return;
+
+        drawLastPos.current = { x: pointer.x, y: pointer.y };
+        performDraw(pointer.x, pointer.y);
+    };
+
+    const handleBrushMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
+        if (mode !== 'brush' || !canvasRef.current) {
+            onMouseMove(e);
+            return;
+        }
+
+        // Check if left mouse button is down (buttons === 1)
+        if (e.evt.buttons !== 1) return;
+
+        const stage = e.target.getStage();
+        if (!stage) return;
+
+        const pointer = stage.getRelativePointerPosition();
+        if (!pointer) return;
+
+        if (drawLastPos.current) {
+            // Interpolate? For now just simple line or point
+            performDraw(pointer.x, pointer.y);
+        }
+        drawLastPos.current = { x: pointer.x, y: pointer.y };
+    };
+
+    const handleBrushUp = (e: Konva.KonvaEventObject<MouseEvent>) => {
+        if (mode !== 'brush') {
+            onMouseUp(e);
+            return;
+        }
+        drawLastPos.current = null;
+        if (canvasRef.current && onMapImageUpdate) {
+            onMapImageUpdate(canvasRef.current.toDataURL());
+        }
+    };
+
+    const performDraw = (x: number, y: number) => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Disable anti-aliasing for sharp edges
+        ctx.imageSmoothingEnabled = false;
+
+        ctx.fillStyle = brushValue === 0 ? 'black' : 'white';
+        // Draw square pixel(s) centered on the coordinate
+        // Round coordinates to ensure we hit exact pixels
+        const size = Math.floor(brushSize);
+        const startX = Math.round(x - size / 2);
+        const startY = Math.round(y - size / 2);
+
+        ctx.fillRect(startX, startY, size, size);
+
+        // Force update of layer?
+        // Force update by incrementing version
+        setDrawVersion(v => v + 1);
+        setCanvasReady(true);
+    };
 
     if (!image || !metadata) {
         return (
@@ -133,17 +238,17 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 draggable={mode === 'pan'}
                 onWheel={handleWheel}
                 ref={stageRef}
-                onMouseDown={onMouseDown}
-                onMouseMove={onMouseMove}
-                onMouseUp={onMouseUp}
+                onMouseDown={handleBrushDown}
+                onMouseMove={handleBrushMove}
+                onMouseUp={handleBrushUp}
                 onDragEnd={(e) => {
                     if (e.target === stageRef.current) {
                         setPosition({ x: e.target.x(), y: e.target.y() });
                     }
                 }}
-                style={{ cursor: mode === 'pan' ? 'grab' : 'crosshair' }}
+                style={{ cursor: mode === 'pan' ? 'grab' : mode === 'brush' ? 'crosshair' : 'crosshair' }}
             >
-                <MapLayer image={image} metadata={metadata} />
+                <MapLayer image={image} imageRef={canvasRef.current} metadata={metadata} version={drawVersion} />
 
                 <PathsLayer
                     paths={paths}

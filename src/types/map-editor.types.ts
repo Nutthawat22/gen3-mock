@@ -53,10 +53,12 @@ export interface MapAnnotations {
   lastModified: string;
 }
 
-export type EditorMode = 'select' | 'add-waypoint' | 'draw-path' | 'draw-zone' | 'pan';
+export type EditorMode = 'select' | 'add-waypoint' | 'draw-path' | 'draw-zone' | 'pan' | 'brush';
 
 export interface EditorState {
   mode: EditorMode;
+  brushSize: number;
+  brushValue: number; // 0 (occupied) or 255 (free)
   selectedId: string | null;
   selectedType: 'waypoint' | 'path' | 'zone' | null;
   annotations: MapAnnotations;
