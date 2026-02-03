@@ -14,7 +14,6 @@ export const MapEditor: React.FC = () => {
     const { state, dispatch } = useMapEditorState();
     const [pgmUrl, setPgmUrl] = useState<string | null>(null);
 
-    // File Handlers
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
         if (!files || files.length === 0) return;
@@ -39,16 +38,9 @@ export const MapEditor: React.FC = () => {
             const text = await jsonFile.text();
             try {
                 const data = JSON.parse(text);
-                // Validate basic structure?
                 if (data.mapMetadata) {
                     dispatch({ type: 'LOAD_MAP', payload: data.mapMetadata });
                 }
-                // We need a LOAD_ANNOTATIONS action or separate actions
-                // For now, let's assume we replace everything or handle it.
-                // But reducer only has LOAD_MAP.
-                // Let's implement a 'LOAD_STATE' action in reducer if we want full restore.
-                // Or just iterate and dispatch ADDs.
-                // Better: Add LOAD_ANNOTATIONS support to reducer.
                 dispatch({ type: 'LOAD_ANNOTATIONS', payload: data });
             } catch (e) {
                 console.error(e);
@@ -86,15 +78,11 @@ export const MapEditor: React.FC = () => {
         }
     };
 
-    // Interaction State
     const [isDragging, setIsDragging] = useState(false);
     const [activeWaypointId, setActiveWaypointId] = useState<string | null>(null);
 
-    // Canvas Interactions
     const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-        // Only handle specific modes
         if (state.mode === 'select' || state.mode === 'pan') {
-            // If Stage click in select mode, deselect
             if (e.target === e.target.getStage()) {
                 dispatch({ type: 'SELECT_ITEM', payload: { id: null, type: null } });
             }
@@ -106,7 +94,6 @@ export const MapEditor: React.FC = () => {
         const pointer = stage.getRelativePointerPosition();
         if (!pointer) return;
         const { width, height } = state.annotations.mapMetadata;
-        // Basic bounds check
         if (state.annotations.mapMetadata.width > 0) {
             if (pointer.x < 0 || pointer.x > width || pointer.y < 0 || pointer.y > height) return;
         }
@@ -114,24 +101,18 @@ export const MapEditor: React.FC = () => {
         const worldPos = pixelToWorld({ x: pointer.x, y: pointer.y }, state.annotations.mapMetadata);
 
         if (state.mode === 'add-waypoint') {
-            // Create Waypoint immediately
             const newWaypoint: Waypoint = {
                 id: uuidv4(),
                 name: `Pt ${state.annotations.waypoints.length + 1}`,
                 position: worldPos,
-                orientation: 0, // Default 0
+                orientation: 0,
                 type: 'standard'
             };
 
             dispatch({ type: 'ADD_WAYPOINT', payload: newWaypoint });
             setActiveWaypointId(newWaypoint.id);
-            setIsDragging(true); // Start drag-to-rotate
+            setIsDragging(true);
         } else if (state.mode === 'draw-path') {
-            // ... Path logic (click based, usually)
-            // For path, we might want simple click. 
-            // But if we want consistent API, we do on MouseDown.
-
-            // Create Waypoint for path
             const newWaypoint: Waypoint = {
                 id: uuidv4(),
                 name: `Pt ${state.annotations.waypoints.length + 1}`,
@@ -143,7 +124,6 @@ export const MapEditor: React.FC = () => {
             dispatch({ type: 'ADD_WAYPOINT', payload: newWaypoint });
             addToCurrentPath(newWaypoint.id);
         } else if (state.mode === 'draw-zone') {
-            // Zone logic
             if (state.selectedId && state.selectedType === 'zone') {
                 dispatch({
                     type: 'ADD_ZONE_POINT',
@@ -169,19 +149,10 @@ export const MapEditor: React.FC = () => {
         if (!stage) return;
         const pointer = stage.getRelativePointerPosition();
         if (!pointer) return;
-
-        // Calculate angle from waypoint pos to current mouse pos
-        // We need the waypoint's pixel position.
-        // Option A: Look it up from state.
         const wp = state.annotations.waypoints.find(w => w.id === activeWaypointId);
         if (!wp) return;
-
-        // We need to convert WP world pos back to pixel to calculate angle in screen space?
-        // Or convert pointer to world and calculate in world space.
-        // Let's do world space for consistency with ROS coordinates.
         const worldPointer = pixelToWorld({ x: pointer.x, y: pointer.y }, state.annotations.mapMetadata);
 
-        // ROS Theta: atan2(dy, dx)
         const dx = worldPointer.x - wp.position.x;
         const dy = worldPointer.y - wp.position.y;
         const theta = Math.atan2(dy, dx);
@@ -199,19 +170,10 @@ export const MapEditor: React.FC = () => {
         if (state.mode === 'add-waypoint' && isDragging) {
             setIsDragging(false);
             setActiveWaypointId(null);
-            // Optionally switch to 'select' mode or stay in 'add-waypoint'?
-            // Usually stay in add mode for multiple points, 
-            // but for "Drag to rotate" it implies a deliberate action.
-            // Let's stay in add mode.
         }
     };
 
-    // Helper to manage Path state
     const addToCurrentPath = (waypointId: string) => {
-        // Logic:
-        // 1. If a path is selected, add to it?
-        // 2. If no path selected, create new path?
-        // User requirements: "Click to add waypoints to path in sequence".
 
         let targetPathId = state.selectedId;
         if (state.selectedType !== 'path') {
@@ -237,7 +199,6 @@ export const MapEditor: React.FC = () => {
         if (state.mode === 'pan') return;
 
         if (state.mode === 'draw-path') {
-            // Add existing waypoint to path
             addToCurrentPath(id);
             return;
         }
@@ -252,7 +213,6 @@ export const MapEditor: React.FC = () => {
 
     const handleZoneSelect = (id: string) => {
         if (state.mode === 'pan' || state.mode.startsWith('add') || state.mode === 'draw-path') return;
-        // Allow selecting zone while drawing zone? Maybe to switch zones.
         dispatch({ type: 'SELECT_ITEM', payload: { id, type: 'zone' } });
     };
 
