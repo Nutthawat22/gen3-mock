@@ -1,213 +1,17 @@
-import React, { useState, useReducer, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import yaml from 'js-yaml';
 import { v4 as uuidv4 } from 'uuid';
 import Konva from 'konva';
 import { MapCanvas } from './MapCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
-import type { EditorState, MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
+import { useMapEditorState } from '../../contexts/MapEditorContext';
+import type { MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
 import { pixelToWorld } from '../../utils/mapTransforms';
 import { exportRobotConfig } from '../../shared/utils/exportUtils';
 
-// Initial State
-const initialState: EditorState = {
-    mode: 'pan',
-    selectedId: null,
-    selectedType: null,
-    annotations: {
-        mapId: '',
-        mapMetadata: {
-            image: '',
-            resolution: 0.05,
-            origin: [0, 0, 0],
-            occupied_thresh: 0.65,
-            free_thresh: 0.25,
-            negate: 0,
-            width: 0,
-            height: 0
-        },
-        waypoints: [],
-        paths: [],
-        zones: [],
-        version: '1.0',
-        lastModified: new Date().toISOString()
-    },
-    history: [],
-    historyIndex: -1
-};
-
-// Reducer
-function editorReducer(state: EditorState, action: any): EditorState {
-    switch (action.type) {
-        case 'SET_MODE':
-            const newState = { ...state, mode: action.payload };
-            // If leaving draw-path, we might want to cleanup or just leave partial path
-            return newState;
-        case 'SELECT_ITEM':
-            return {
-                ...state,
-                selectedId: action.payload.id,
-                selectedType: action.payload.type
-            };
-        case 'LOAD_MAP':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    mapMetadata: action.payload
-                }
-            };
-        case 'LOAD_ANNOTATIONS':
-            return {
-                ...state,
-                annotations: action.payload
-            };
-        case 'ADD_WAYPOINT':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    waypoints: [...state.annotations.waypoints, action.payload]
-                },
-                selectedId: action.payload.id,
-                selectedType: 'waypoint',
-                // If we are in draw-path mode, adding a waypoint should also add it to the active path?
-                // Logic handled in side-effect or complex reducer?
-                // For now, simpler to handle in dispatch calls.
-            };
-        case 'UPDATE_WAYPOINT':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    waypoints: state.annotations.waypoints.map(wp =>
-                        wp.id === action.payload.id ? { ...wp, ...action.payload.updates } : wp
-                    )
-                }
-            };
-        case 'START_PATH':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    paths: [...state.annotations.paths, action.payload]
-                },
-                selectedId: action.payload.id,
-                selectedType: 'path'
-            };
-        case 'ADD_TO_PATH':
-            // Payload: { pathId: string, waypointId: string }
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    paths: state.annotations.paths.map(p =>
-                        p.id === action.payload.pathId
-                            ? { ...p, waypoints: [...p.waypoints, action.payload.waypointId] }
-                            : p
-                    )
-                }
-            };
-        case 'UPDATE_PATH':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    paths: state.annotations.paths.map(p =>
-                        p.id === action.payload.id ? { ...p, ...action.payload.updates } : p
-                    )
-                }
-            };
-        case 'ADD_ZONE':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    zones: [...state.annotations.zones, action.payload]
-                },
-                selectedId: action.payload.id,
-                selectedType: 'zone'
-            };
-        case 'UPDATE_ZONE':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    zones: state.annotations.zones.map(z =>
-                        z.id === action.payload.id ? { ...z, ...action.payload.updates } : z
-                    )
-                }
-            };
-        case 'ADD_ZONE_POINT':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    zones: state.annotations.zones.map(z =>
-                        z.id === action.payload.id
-                            ? { ...z, polygon: [...z.polygon, action.payload.point] }
-                            : z
-                    )
-                }
-            };
-        case 'UPDATE_ZONE_VERTEX':
-            return {
-                ...state,
-                annotations: {
-                    ...state.annotations,
-                    zones: state.annotations.zones.map(z => {
-                        if (z.id !== action.payload.id) return z;
-                        const newPoly = [...z.polygon];
-                        newPoly[action.payload.index] = action.payload.point;
-                        return { ...z, polygon: newPoly };
-                    })
-                }
-            };
-        case 'DELETE_SELECTED':
-            if (!state.selectedId) return state;
-            if (state.selectedType === 'waypoint') {
-                return {
-                    ...state,
-                    selectedId: null,
-                    selectedType: null,
-                    annotations: {
-                        ...state.annotations,
-                        waypoints: state.annotations.waypoints.filter(w => w.id !== state.selectedId),
-                        // Also remove from any paths
-                        paths: state.annotations.paths.map(p => ({
-                            ...p,
-                            waypoints: p.waypoints.filter(id => id !== state.selectedId)
-                        }))
-                    }
-                };
-            } else if (state.selectedType === 'path') {
-                return {
-                    ...state,
-                    selectedId: null,
-                    selectedType: null,
-                    annotations: {
-                        ...state.annotations,
-                        paths: state.annotations.paths.filter(p => p.id !== state.selectedId)
-                    }
-                };
-            } else if (state.selectedType === 'zone') {
-                return {
-                    ...state,
-                    selectedId: null,
-                    selectedType: null,
-                    annotations: {
-                        ...state.annotations,
-                        zones: state.annotations.zones.filter(z => z.id !== state.selectedId)
-                    }
-                };
-            }
-            return state;
-        default:
-            return state;
-    }
-}
 
 export const MapEditor: React.FC = () => {
-    const [state, dispatch] = useReducer(editorReducer, initialState);
+    const { state, dispatch } = useMapEditorState();
     const [pgmUrl, setPgmUrl] = useState<string | null>(null);
 
     // File Handlers
@@ -523,7 +327,7 @@ export const MapEditor: React.FC = () => {
                     ].map((tool) => (
                         <button
                             key={tool.id}
-                            onClick={() => dispatch({ type: 'SET_MODE', payload: tool.mode })}
+                            onClick={() => dispatch({ type: 'SET_MODE', payload: tool.mode as any })}
                             className={`px-3 py-1 rounded text-sm flex items-center gap-1 whitespace-nowrap transition-colors ${state.mode === tool.mode
                                 ? 'bg-blue-600 text-white'
                                 : 'bg-gray-700 text-gray-200 hover:bg-gray-600'
@@ -555,7 +359,7 @@ export const MapEditor: React.FC = () => {
                 {/* Left: Map Canvas (Flexible Width) */}
                 <div className="flex-1 relative bg-black min-w-0">
                     <MapCanvas
-                        image={pgmUrl}
+                        image={pgmUrl || state.annotations.mapMetadata.image}
                         metadata={state.annotations.mapMetadata.width > 0 ? state.annotations.mapMetadata : null}
                         mode={state.mode}
                         waypoints={state.annotations.waypoints}

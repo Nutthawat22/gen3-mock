@@ -6,6 +6,7 @@ import { DashboardCanvas } from './components/dashboard/DashboardCanvas';
 import { DashboardToolbar } from './components/layout/DashboardToolbar';
 import { NavigationSidebar } from './components/layout/NavigationSidebar';
 import { MapCustomPage } from './pages/MapCustomPage';
+import { MapEditorProvider } from './contexts/MapEditorContext';
 
 const ROBOT_COLORS = ['#00ff00', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
@@ -144,34 +145,36 @@ function App() {
         paddingLeft: sidebarOpen && activePage === 'edit' ? '280px' : '0px',
         transition: 'padding-left 0.3s ease'
       }}>
-        {activePage === 'edit' && (
-          <DashboardToolbar
-            onReset={resetLayout}
-            onSave={handleSave}
-          />
-        )}
+        <MapEditorProvider>
+          {activePage === 'edit' && (
+            <DashboardToolbar
+              onReset={resetLayout}
+              onSave={handleSave}
+            />
+          )}
 
-        {(activePage === 'view' || activePage === 'edit') && (
-          <DashboardCanvas
-            layoutItems={layout?.items || []}
-            onLayoutChange={updateLayout}
-            onRemoveItem={removeComponent}
-            robotsData={robotsData}
-            selectedRobot={selectedRobot}
-            mapData={mapData}
-            scanData={scanData}
-            robots={robots}
-            connected={connected}
-            error={error}
-            channelCount={channels.length}
-            sidebarOpen={sidebarOpen}
-            isEditable={activePage === 'edit'}
-          />
-        )}
+          {(activePage === 'view' || activePage === 'edit') && (
+            <DashboardCanvas
+              layoutItems={layout?.items || []}
+              onLayoutChange={updateLayout}
+              onRemoveItem={removeComponent}
+              robotsData={robotsData}
+              selectedRobot={selectedRobot}
+              mapData={mapData}
+              scanData={scanData}
+              robots={robots}
+              connected={connected}
+              error={error}
+              channelCount={channels.length}
+              sidebarOpen={sidebarOpen}
+              isEditable={activePage === 'edit'}
+            />
+          )}
 
-        {activePage === 'map' && (
-          <MapCustomPage />
-        )}
+          {activePage === 'map' && (
+            <MapCustomPage />
+          )}
+        </MapEditorProvider>
       </div>
     </div>
   );
