@@ -8,7 +8,7 @@ interface MapManagerPanelProps {
 }
 
 export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
-    const { saveMap, loadMap, loading, lastAction, connected } = useMapManager({ rosbridgeUrl });
+    const { saveMap, loadSlamMap, loading, lastAction, connected } = useMapManager({ rosbridgeUrl });
     const [mapName, setMapName] = useState('');
     const [actionType, setActionType] = useState<'save' | 'load' | null>(null);
 
@@ -27,7 +27,7 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
             return;
         }
         setActionType('load');
-        loadMap(mapName);
+        loadSlamMap(mapName);
     };
 
     return (

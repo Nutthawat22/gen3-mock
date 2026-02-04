@@ -10,13 +10,51 @@ import { pixelToWorld } from '../../utils/mapTransforms';
 import { exportRobotConfig } from '../../shared/utils/exportUtils';
 
 
+import { useMapEditor } from '../../hooks/useMapEditor';
+import { useMapManager } from '../../hooks/useMapManager';
+
 export const MapEditor: React.FC = () => {
     const { state, dispatch } = useMapEditorState();
+    // Get listMaps AND mapRoot from useMapManager
+    const { listMaps, mapRoot } = useMapManager({ rosbridgeUrl: 'ws://localhost:9090' });
+    // Get loadMap from useMapEditor
+    const { loadMap } = useMapEditor('ws://localhost:9090');
+
+    const [availableMaps, setAvailableMaps] = useState<string[]>([]);
+    const [selectedMap, setSelectedMap] = useState<string>('');
+
+    // ... (handleFileUpload) ...
+
+    const processMapLoad = (dataUrl: string, metadata: any) => {
+        dispatch({
+            type: 'LOAD_MAP',
+            payload: {
+                image: dataUrl,
+                resolution: metadata.resolution,
+                origin: metadata.origin,
+                width: metadata.width,
+                height: metadata.height,
+                occupied_thresh: metadata.occupied_thresh,
+                free_thresh: metadata.free_thresh,
+                negate: metadata.negate
+            }
+        });
+    };
+
+    const handleLoadFromServer = async () => {
+        if (!selectedMap) return;
+
+        const result = await loadMap(selectedMap, mapRoot);
+        if (result && result.dataUrl) {
+            processMapLoad(result.dataUrl, result.metadata);
+        } else {
+            alert('Failed to load map from server.');
+        }
+    };
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
         if (!files || files.length === 0) return;
-
 
         let yamlFile: File | null = null;
         let pgmFile: File | null = null;
@@ -65,14 +103,22 @@ export const MapEditor: React.FC = () => {
                     height: height
                 };
 
-                dispatch({ type: 'LOAD_MAP', payload: metadata });
+                processMapLoad(dataUrl, metadata);
 
             } catch (err) {
                 console.error("Error loading map:", err);
                 alert("Failed to load map files.");
             }
         } else {
-            alert("Please select both a .yaml and a .pgm file.");
+            // If we only have files, and maybe they just loaded JSON, we don't need to alert if JSON was loaded?
+            // But the original logic alerted if not both YAML and PGM were present, even if JSON was?
+            // Actually original logic checked `if (jsonFile)` INDEPENDENTLY of `if (yamlFile && pgmFile)`.
+            // But the `else` block was attached to `if (yamlFile && pgmFile)`.
+            // So if I loaded JSON but not map, it would alert "Please select both".
+            // We'll keep original behavior for now unless requested.
+            if (!jsonFile) {
+                alert("Please select both a .yaml and a .pgm file.");
+            }
         }
     };
 
@@ -259,14 +305,51 @@ export const MapEditor: React.FC = () => {
 
                 {/* File Controls */}
                 <div className="flex items-center gap-2 border-r border-gray-600 pr-4">
-                    <input
-                        type="file"
-                        multiple
-                        accept=".yaml,.yml,.pgm,.json"
-                        onChange={handleFileUpload}
-                        className="text-xs text-gray-300 w-48 file:mr-2 file:py-0.5 file:px-2 file:rounded file:bg-gray-700 file:text-white"
-                    />
-                    <button onClick={handleSaveJSON} className="text-xs bg-green-700 hover:bg-green-600 px-2 py-1 rounded text-white" title="Save JSON">
+                    <button
+                        onClick={async () => {
+                            const maps = await listMaps();
+                            setAvailableMaps(maps);
+                            if (maps.length > 0) setSelectedMap(maps[0]);
+                        }}
+                        className="text-xs bg-cyan-700 hover:bg-cyan-600 px-2 py-1 rounded text-white flex items-center gap-1"
+                        title="Scan ROS Map Directory"
+                    >
+                        🔄 Scan Maps
+                    </button>
+
+                    {availableMaps.length > 0 && (
+                        <div className="flex items-center gap-1">
+                            <select
+                                value={selectedMap}
+                                onChange={(e) => setSelectedMap(e.target.value)}
+                                className="text-xs bg-gray-700 text-white rounded border border-gray-600 px-1 py-1 w-32"
+                            >
+                                {availableMaps.map(m => <option key={m} value={m}>{m}</option>)}
+                            </select>
+                            <button
+                                onClick={handleLoadFromServer}
+                                className="text-xs bg-green-700 hover:bg-green-600 px-2 py-1 rounded text-white"
+                            >
+                                Load
+                            </button>
+                        </div>
+                    )}
+
+                    <div className="w-px h-6 bg-gray-600 mx-1"></div>
+
+                    {/* Legacy File Input (Hidden or Small) */}
+                    <label className="text-xs text-gray-400 cursor-pointer hover:text-white" title="Manual File Upload">
+                        📂 Local
+                        <input
+                            type="file"
+                            multiple
+                            accept=".yaml,.yml,.pgm,.json"
+                            onChange={handleFileUpload}
+                            className="hidden"
+                        />
+                    </label>
+
+                    <button onClick={handleSaveJSON} className="text-xs bg-blue-700 hover:bg-blue-600 px-2 py-1 rounded text-white" title="Save JSON">
                         💾 JSON
                     </button>
                     <button onClick={handleExportConfig} className="text-xs bg-purple-700 hover:bg-purple-600 px-2 py-1 rounded text-white" title="Export Config">

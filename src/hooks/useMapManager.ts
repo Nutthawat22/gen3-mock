@@ -36,6 +36,7 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
   const [connected, setConnected] = useState(false);
   const mapDataRef = useRef<OccupancyGrid | null>(null);
   const currentMapNameRef = useRef<string>('');
+  const mapRootRef = useRef<string>(''); // Store the dynamic map root path
 
   // ============================================
   // ROSBridge Connection
@@ -51,7 +52,8 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
     // and ensuring access to the specific websocket instance
     const saveStaticMap = () => {
       if (ws.readyState !== WebSocket.OPEN) return;
-      const basePath = `/home/nutthawat/maps/${currentMapNameRef.current}`;
+      const rootPath = mapRootRef.current; 
+      const basePath = `${rootPath}/${currentMapNameRef.current}`;
 
       ws.send(JSON.stringify({
         op: 'call_service',
@@ -85,7 +87,7 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
         setLoading(false);
         if (msg.result === true || msg.values?.result === true) {
           console.log('✅ Static map saved (.pgm + .yaml)');
-          setLastAction(`✅ Map saved to server at ~/maps/${currentMapNameRef.current}`);
+          setLastAction(`✅ Map saved to server at ${mapRootRef.current || '~/maps'}/${currentMapNameRef.current}`);
         } else {
           console.error('Static save failed:', msg);
           setLastAction(`❌ Static save failed on server. Details: ${JSON.stringify(msg)}`);
@@ -171,7 +173,8 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
     currentMapNameRef.current = mapName;
     setLastAction(`Step 1/3: Saving SLAM map...`);
 
-    const basePath = `/home/nutthawat/maps/${mapName}`;
+    const rootPath = mapRootRef.current || '/home/nutthawat/maps';
+    const basePath = `${rootPath}/${mapName}`;
 
     // Step 1: Save SLAM map
     wsRef.current.send(JSON.stringify({
@@ -187,9 +190,9 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
   }, [connected]);
 
   // ============================================
-  // Load Map
+  // Load SLAM Map (Deserialize)
   // ============================================
-  const loadMap = useCallback((mapName: string) => {
+  const loadSlamMap = useCallback((mapName: string) => {
     if (!connected || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
       setLastAction('❌ Not connected to ROSBridge');
       return;
@@ -201,10 +204,11 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
     }
 
     setLoading(true);
-    setLastAction(`Loading map: ${mapName}...`);
+    setLastAction(`Loading SLAM map: ${mapName}...`);
 
     currentMapNameRef.current = mapName;
-    const basePath = `/home/nutthawat/maps/${mapName}`; 
+    const rootPath = mapRootRef.current || '/home/nutthawat/maps';
+    const basePath = `${rootPath}/${mapName}`; 
     console.log(`📤 [DEBUG] Sending deserialize_map request for: ${basePath}`);
 
     // Step 1: Try to deserialize SLAM state
@@ -218,9 +222,111 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
         initial_pose: { x: 0, y: 0, theta: 0 }
       }
     }));
-    
-    // Static map load REMOVED
   }, [connected]);
 
-  return { saveMap, loadMap, loading, lastAction, connected };
+  // ============================================
+  // Load Static Map (Map Server)
+  // ============================================
+  const loadStaticMap = useCallback((mapName: string) => {
+    if (!connected || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      setLastAction('❌ Not connected to ROSBridge');
+      return;
+    }
+
+    setLoading(true);
+    setLastAction(`Loading Static map: ${mapName}...`);
+    currentMapNameRef.current = mapName;
+    
+    const rootPath = mapRootRef.current || '/home/nutthawat/maps';
+    const yamlPath = `${rootPath}/${mapName}.yaml`;
+
+    console.log(`📤 [DEBUG] Sending load_map request for: ${yamlPath}`);
+
+    wsRef.current.send(JSON.stringify({
+      op: 'call_service',
+      id: 'load_map_' + Date.now(),
+      service: '/map_server/load_map',
+      args: {
+        map_url: yamlPath
+      }
+    }));
+  }, [connected]);
+
+  // ============================================
+  // List Maps
+  // ============================================
+  const listMaps = useCallbackAsync(async (): Promise<string[]> => {
+    if (!connected || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      console.warn('❌ Not connected to ROSBridge');
+      return [];
+    }
+
+    return new Promise((resolve, _reject) => {
+      const serviceId = 'list_maps_' + Date.now();
+      
+      const handleListResponse = (event: MessageEvent) => {
+        const msg = JSON.parse(event.data);
+        if (msg.op === 'service_response' && msg.id === serviceId) {
+           wsRef.current?.removeEventListener('message', handleListResponse);
+           if (msg.result === true || msg.values?.success === true) {
+             try {
+                // The service returns a JSON string in the 'message' field
+                const rawMessage = msg.values?.message || '{}';
+                let responseData: any;
+                
+                // Try parsing as JSON object (new format) or list (old format fallback just in case)
+                try {
+                  responseData = JSON.parse(rawMessage);
+                } catch {
+                   console.warn("Failed to parse map list inner JSON");
+                   responseData = [];
+                }
+
+                // Handle new format { root: "...", maps: [...] }
+                if (responseData && typeof responseData === 'object' && !Array.isArray(responseData) && responseData.maps) {
+                    mapRootRef.current = responseData.root || '';
+                    console.log(`✅ [DEBUG] Updated Map Root: ${mapRootRef.current}`);
+                    resolve(responseData.maps);
+                } 
+                // Handle legacy/simple format [ "map1", ... ]
+                else if (Array.isArray(responseData)) {
+                    resolve(responseData);
+                }
+                else {
+                    resolve([]);
+                }
+             } catch (e) {
+                console.error("Failed to parse map list JSON", e);
+                resolve([]);
+             }
+           } else {
+             console.error("List maps service failed", msg);
+             resolve([]);
+           }
+        }
+      };
+
+      wsRef.current?.addEventListener('message', handleListResponse);
+
+      wsRef.current?.send(JSON.stringify({
+        op: 'call_service',
+        id: serviceId,
+        service: '/hmi_manager/list_maps',
+        args: {}
+      }));
+
+      // Timeout fallback
+      setTimeout(() => {
+        wsRef.current?.removeEventListener('message', handleListResponse);
+        // resolve([]); // Don't reject, just return empty to avoid crashing UI
+      }, 5000);
+    });
+  }, [connected]);
+
+  return { saveMap, loadSlamMap, loadStaticMap, listMaps, loading, lastAction, connected, mapRoot: mapRootRef.current };
+}
+
+// Helper for async callbacks
+function useCallbackAsync<T extends (...args: any[]) => Promise<any>>(callback: T, deps: any[]) {
+    return useCallback(callback, deps);
 }

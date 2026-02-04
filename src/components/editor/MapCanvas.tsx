@@ -52,7 +52,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     const stageRef = useRef<Konva.Stage>(null);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const [canvasReady, setCanvasReady] = useState(false);
-    const [drawVersion, setDrawVersion] = useState(0); // Version counter for manual redraws
+    const [drawVersion, setDrawVersion] = useState(0);
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
 

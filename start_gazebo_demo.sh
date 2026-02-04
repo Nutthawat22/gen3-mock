@@ -147,6 +147,58 @@ ros2 launch rosbridge_server rosbridge_websocket_launch.xml delay_between_messag
 ROSBRIDGE_PID=$!
 sleep 2
 
+# 5. Mock HMI Manager (for Map Listing)
+echo "🎭 Starting Mock HMI Manager for map listing..."
+cat > /tmp/mock_hmi.py << 'EOF'
+import rclpy
+from rclpy.node import Node
+from std_srvs.srv import Trigger
+import glob
+import json
+import os
+
+class MockHMIManager(Node):
+    def __init__(self):
+        super().__init__('hmi_manager')
+        # Service name becomes /hmi_manager/list_maps
+        self.create_service(Trigger, '~/list_maps', self.list_maps_callback)
+        self.get_logger().info('Mock HMI Manager started. Service: /hmi_manager/list_maps')
+
+    def list_maps_callback(self, request, response):
+        self.get_logger().info("Received list maps request (MOCK)")
+        map_dir = os.path.join(os.path.expanduser("~"), "maps")
+        
+        if not os.path.exists(map_dir):
+            try:
+                os.makedirs(map_dir)
+            except OSError:
+                pass
+        
+        map_files = glob.glob(os.path.join(map_dir, "*.yaml"))
+        map_names = [os.path.basename(f).replace(".yaml", "") for f in map_files]
+        
+        response.success = True
+        response_data = {
+            "root": map_dir,
+            "maps": map_names
+        }
+        response.message = json.dumps(response_data)
+        return response
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MockHMIManager()
+    rclpy.spin(node)
+    rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()
+EOF
+
+python3 /tmp/mock_hmi.py > /tmp/mock_hmi.log 2>&1 &
+MOCK_PID=$!
+sleep 1
+
 echo ""
 echo "✅ All systems running!"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -155,6 +207,7 @@ echo "  SLAM PID:     $SLAM_PID"
 echo "  RViz2 PID:    $RVIZ_PID"
 echo "  ROSBridge PID: $ROSBRIDGE_PID"
 echo "  Map Saver PID: $MAP_SAVER_PID"
+echo "  Mock HMI PID:  $MOCK_PID"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "📍 ROSBridge: ws://localhost:9090"
@@ -171,17 +224,18 @@ echo "   Gazebo:    tail -f /tmp/gazebo.log"
 echo "   SLAM:      tail -f /tmp/slam.log"
 echo "   RViz2:     tail -f /tmp/rviz.log"
 echo "   ROSBridge: tail -f /tmp/rosbridge.log"
+echo "   Mock HMI:  tail -f /tmp/mock_hmi.log"
 echo ""
 echo "💾 To save the map:"
 echo "   ros2 run nav2_map_server map_saver_cli -f my_house_map"
 echo ""
 echo "🛑 To stop all processes:"
-echo "   kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID"
+echo "   kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID $MOCK_PID"
 echo "   OR press Ctrl+C"
 echo ""
 
 # Keep script running and forward Ctrl+C
-trap "echo '🛑 Stopping all...'; kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID 2>/dev/null; rm -f /tmp/slam_config.yaml; exit" INT TERM
+trap "echo '🛑 Stopping all...'; kill $GAZEBO_PID $SLAM_PID $RVIZ_PID $MAP_SAVER_PID $MAP_SERVER_PID $ROSBRIDGE_PID $MOCK_PID 2>/dev/null; rm -f /tmp/slam_config.yaml /tmp/mock_hmi.py; exit" INT TERM
 
 # Wait for all background processes
 wait

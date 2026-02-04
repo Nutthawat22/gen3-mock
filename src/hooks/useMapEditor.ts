@@ -60,38 +60,43 @@ export function useMapEditor(rosbridgeUrl: string) {
 
     // Iterate
     for (let i = 0; i < width * height; i++) {
-      // Safety check for data length
-      const val = (i < data.length) ? data[i] : UNKNOWN; 
-      const offset = i * 4;
+        const val = (i < data.length) ? data[i] : UNKNOWN; 
+        
+        // Fix Vertical Flip:
+        // ROS (0,0) is Bottom-Left. Canvas (0,0) is Top-Left.
+        // We need to map ROS row 'y' to Canvas row 'height - 1 - y'.
+        const x = i % width;
+        const y = Math.floor(i / width);
+        
+        const targetY = height - 1 - y;
+        const targetIndex = (targetY * width + x) * 4; // RGBA = 4 bytes
+        const offset = targetIndex;
       
-      // MapViewer-like Logic:
-      // val = -1 (Unknown) -> Gray
-      // val = 0 (Free) -> White
-      // val = 100 (Occupied) -> Black
-      // val 1..99 -> Grayscale (Probability)
+        // MapViewer-like Logic:
+        // val = -1 (Unknown) -> Gray
+        // val = 0 (Free) -> White
+        // val = 100 (Occupied) -> Black
+        // val 1..99 -> Grayscale (Probability)
       
-      if (val === -1) {
-         // Unknown (Gray)
-         buf[offset] = COLOR_UNKNOWN.r;
-         buf[offset + 1] = COLOR_UNKNOWN.g;
-         buf[offset + 2] = COLOR_UNKNOWN.b;
-         buf[offset + 3] = COLOR_UNKNOWN.a;
-      } else if (val === 0) {
-         // Free (White)
-         buf[offset] = COLOR_FREE.r;
-         buf[offset + 1] = COLOR_FREE.g;
-         buf[offset + 2] = COLOR_FREE.b;
-         buf[offset + 3] = COLOR_FREE.a;
-      } else {
-         // Occupied (Black) - simplified for Editor (Binary)
-         // Even if probability is 50%, we treat as obstacle for editing clarity?
-         // Or threshold? Standard is > 65.
-         // Let's force Black for visibility.
-         buf[offset] = COLOR_OCCUPIED.r;
-         buf[offset + 1] = COLOR_OCCUPIED.g;
-         buf[offset + 2] = COLOR_OCCUPIED.b;
-         buf[offset + 3] = COLOR_OCCUPIED.a;
-      }
+        if (val === -1) {
+            // Unknown (Gray)
+            buf[offset] = COLOR_UNKNOWN.r;
+            buf[offset + 1] = COLOR_UNKNOWN.g;
+            buf[offset + 2] = COLOR_UNKNOWN.b;
+            buf[offset + 3] = COLOR_UNKNOWN.a;
+        } else if (val === 0) {
+            // Free (White)
+            buf[offset] = COLOR_FREE.r;
+            buf[offset + 1] = COLOR_FREE.g;
+            buf[offset + 2] = COLOR_FREE.b;
+            buf[offset + 3] = COLOR_FREE.a;
+        } else {
+            // Occupied (Black) - simplified for Editor (Binary)
+            buf[offset] = COLOR_OCCUPIED.r;
+            buf[offset + 1] = COLOR_OCCUPIED.g;
+            buf[offset + 2] = COLOR_OCCUPIED.b;
+            buf[offset + 3] = COLOR_OCCUPIED.a;
+        }
     }
 
     return imageData;
@@ -154,10 +159,11 @@ export function useMapEditor(rosbridgeUrl: string) {
   /**
    * Trigger remote save (map_saver) for the edited topic
    */
-  const saveEditedMap = useCallback((mapName: string) => {
+  const saveEditedMap = useCallback((mapName: string, rootPath: string) => {
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
 
-    const basePath = `/home/nutthawat/maps/${mapName}`;
+    // Use dynamic root path
+    const basePath = `${rootPath}/${mapName}`;
     console.log(`💾 Saving edited map to ${basePath}...`);
 
     wsRef.current.send(JSON.stringify({
@@ -175,10 +181,90 @@ export function useMapEditor(rosbridgeUrl: string) {
     }));
   }, []);
 
+  /**
+   * Helper: Convert ImageData to DataURL
+   */
+  const imageDataToDataUrl = (imageData: ImageData): string => {
+      const canvas = document.createElement('canvas');
+      canvas.width = imageData.width;
+      canvas.height = imageData.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+      ctx.putImageData(imageData, 0, 0);
+      return canvas.toDataURL();
+  };
+
+  /**
+   * Load a map from the server for editing
+   * Returns the processed image data URL and metadata
+   */
+  const loadMap = useCallback(async (mapName: string, rootPath: string): Promise<{ dataUrl: string, metadata: any } | null> => {
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+        console.error("❌ Not connected to ROSBridge");
+        return null;
+    }
+
+    if (!rootPath) {
+        console.error("❌ Root path not provided for loadMap");
+        return null;
+    }
+
+    return new Promise((resolve) => {
+        const serviceId = 'load_map_edit_' + Date.now();
+        const path = `${rootPath}/${mapName}.yaml`; 
+        
+        console.log(`📤 Loading map for editor: ${path}`);
+
+        const handleResponse = (event: MessageEvent) => {
+            const msg = JSON.parse(event.data);
+            if (msg.op === 'service_response' && msg.id === serviceId) {
+                 wsRef.current?.removeEventListener('message', handleResponse);
+                 if (msg.result === true || (msg.values && msg.values.result === 0)) {
+                     const mapMsg = msg.values.map;
+                     if (mapMsg) {
+                         const imageData = gridToImageData(mapMsg);
+                         if (imageData) {
+                             const dataUrl = imageDataToDataUrl(imageData);
+                             
+                             // Construct metadata
+                             const metadata = {
+                                 resolution: mapMsg.info.resolution,
+                                 origin: [mapMsg.info.origin.position.x, mapMsg.info.origin.position.y, 0], 
+                                 width: mapMsg.info.width,
+                                 height: mapMsg.info.height,
+                                 occupied_thresh: 0.65, // Defaults
+                                 free_thresh: 0.25,
+                                 negate: 0
+                             };
+                             resolve({ dataUrl, metadata });
+                         } else {
+                             resolve(null);
+                         }
+                     } else {
+                         resolve(null);
+                     }
+                 } else {
+                     console.error("Load failed", msg);
+                     resolve(null);
+                 }
+            }
+        };
+
+        wsRef.current?.addEventListener('message', handleResponse);
+        wsRef.current?.send(JSON.stringify({
+            op: 'call_service',
+            id: serviceId,
+            service: '/map_server/load_map',
+            args: { map_url: path }
+        }));
+    });
+  }, [gridToImageData]);
+
   return {
     connected,
     gridToImageData,
     publishEditedMap,
-    saveEditedMap
+    saveEditedMap,
+    loadMap
   };
 }
