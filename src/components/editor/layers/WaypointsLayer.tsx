@@ -12,7 +12,7 @@ interface WaypointsLayerProps {
     onRotate?: (id: string, newAngle: number) => void;
 }
 
-export const WaypointsLayer: React.FC<WaypointsLayerProps> = ({
+export const WaypointsLayer = React.memo<WaypointsLayerProps>(({
     waypoints,
     metadata,
     selectedId,
@@ -46,9 +46,7 @@ export const WaypointsLayer: React.FC<WaypointsLayerProps> = ({
                             fill={color}
                             stroke="white"
                             strokeWidth={0.5}
-                            shadowColor="black"
-                            shadowBlur={2}
-                            shadowOpacity={0.3}
+                            perfectDrawEnabled={false}
                         />
 
                         {/* Orientation Arrow */}
@@ -79,14 +77,16 @@ export const WaypointsLayer: React.FC<WaypointsLayerProps> = ({
                             text={wp.name}
                             y={12}
                             offsetX={10} // Centerish
-                            fontSize={10}
-                            fill="white"
-                            shadowColor="black"
-                            shadowBlur={2}
+                            fontSize={12}
+                            fontStyle="bold"
+                            fill="#00FFFF"
+                            stroke="black"
+                            strokeWidth={1}
+                            listening={false} // Optimization
                         />
                     </Group>
                 );
             })}
         </Layer>
     );
-};
+});

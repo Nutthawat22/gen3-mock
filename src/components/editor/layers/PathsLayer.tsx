@@ -11,7 +11,7 @@ interface PathsLayerProps {
     onSelect: (id: string) => void;
 }
 
-export const PathsLayer: React.FC<PathsLayerProps> = ({
+export const PathsLayer = React.memo<PathsLayerProps>(({
     paths,
     waypoints,
     metadata,
@@ -63,4 +63,4 @@ export const PathsLayer: React.FC<PathsLayerProps> = ({
             })}
         </Layer>
     );
-};
+});

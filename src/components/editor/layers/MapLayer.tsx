@@ -11,7 +11,7 @@ interface MapLayerProps {
     version?: number;
 }
 
-export const MapLayer: React.FC<MapLayerProps> = ({ image, imageRef, metadata, version }) => {
+export const MapLayer = React.memo<MapLayerProps>(({ image, imageRef, metadata, version }) => {
     const [img] = useImage(image);
     const imageNodeRef = React.useRef<Konva.Image>(null);
 
@@ -46,4 +46,4 @@ export const MapLayer: React.FC<MapLayerProps> = ({ image, imageRef, metadata, v
             />
         </Layer>
     );
-};
+});

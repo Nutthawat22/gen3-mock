@@ -11,7 +11,7 @@ interface ZonesLayerProps {
     onVertexDrag: (zoneId: string, vertexIndex: number, newPos: { x: number, y: number }) => void;
 }
 
-export const ZonesLayer: React.FC<ZonesLayerProps> = ({
+export const ZonesLayer = React.memo<ZonesLayerProps>(({
     zones,
     metadata,
     selectedId,
@@ -23,7 +23,7 @@ export const ZonesLayer: React.FC<ZonesLayerProps> = ({
             {zones.map((zone) => {
                 const isSelected = selectedId === zone.id;
 
-                // Convert vertices to Points array [x1, y1, x2, y2...]
+                // Convert vertices to Point array [x1, y1, x2, y2...]
                 const flatPoints: number[] = [];
                 zone.polygon.forEach(p => {
                     const { x, y } = worldToPixel(p, metadata);
@@ -86,4 +86,4 @@ export const ZonesLayer: React.FC<ZonesLayerProps> = ({
             })}
         </Layer>
     );
-};
+});
