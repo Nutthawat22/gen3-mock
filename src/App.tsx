@@ -6,6 +6,7 @@ import { DashboardCanvas } from './components/dashboard/DashboardCanvas';
 import { DashboardToolbar } from './components/layout/DashboardToolbar';
 import { NavigationSidebar } from './components/layout/NavigationSidebar';
 import { MapCustomPage } from './pages/MapCustomPage';
+import { NavCommandsPage } from './pages/NavCommandsPage';
 import { MapEditorProvider } from './contexts/MapEditorContext';
 
 const ROBOT_COLORS = ['#00ff00', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
@@ -173,6 +174,10 @@ function App() {
 
           {activePage === 'map' && (
             <MapCustomPage />
+          )}
+
+          {activePage === 'nav' && (
+            <NavCommandsPage />
           )}
         </MapEditorProvider>
       </div>

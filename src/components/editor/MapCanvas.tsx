@@ -6,6 +6,8 @@ import { MapLayer } from './layers/MapLayer';
 import { WaypointsLayer } from './layers/WaypointsLayer';
 import { PathsLayer } from './layers/PathsLayer';
 import { ZonesLayer } from './layers/ZonesLayer';
+import { RobotLayer } from './layers/RobotLayer';
+
 
 interface MapCanvasProps {
     image: string | null;
@@ -27,6 +29,8 @@ interface MapCanvasProps {
     brushSize?: number;
     brushValue?: number;
     onMapImageUpdate?: (dataUrl: string) => void;
+    // Robot Visualization
+    robotPose?: { x: number; y: number; yaw: number } | null;
 }
 
 export const MapCanvas: React.FC<MapCanvasProps> = ({
@@ -47,11 +51,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     onMouseUp,
     brushSize = 5,
     brushValue = 0,
-    onMapImageUpdate
+    onMapImageUpdate,
+    robotPose
 }) => {
     const stageRef = useRef<Konva.Stage>(null);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
-    const [canvasReady, setCanvasReady] = useState(false);
     const [drawVersion, setDrawVersion] = useState(0);
     const [scale, setScale] = useState(1);
     const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -105,7 +109,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 img.onload = () => {
                     ctx.drawImage(img, 0, 0);
                     canvasRef.current = canvas;
-                    setCanvasReady(true);
                 };
                 img.src = image;
             }
@@ -184,7 +187,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
         // Force update of layer?
         // Force update by incrementing version
         setDrawVersion(v => v + 1);
-        setCanvasReady(true);
     };
 
     if (!image || !metadata) {
@@ -272,6 +274,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                     selectedId={selectedId}
                     onSelect={onZoneSelect}
                     onVertexDrag={onZoneVertexDrag}
+                />
+
+                <RobotLayer
+                    pose={robotPose || null}
+                    metadata={metadata}
                 />
 
             </Stage>

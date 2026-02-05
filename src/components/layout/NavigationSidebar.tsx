@@ -1,7 +1,9 @@
-import { LayoutDashboard, Edit, Map as MapIcon, Settings } from 'lucide-react';
+import { LayoutDashboard, Edit, Map as MapIcon, Settings, Navigation } from 'lucide-react';
+
 import type { CSSProperties } from 'react';
 
-export type Page = 'view' | 'edit' | 'map';
+export type Page = 'view' | 'edit' | 'map' | 'nav';
+
 
 interface NavigationSidebarProps {
     activePage: Page;
@@ -33,6 +35,13 @@ export function NavigationSidebar({ activePage, onNavigate }: NavigationSidebarP
                     onClick={() => onNavigate('map')}
                     icon={<MapIcon size={24} />}
                     label="Map Custom"
+                />
+                <NavItem
+                    active={activePage === 'nav'}
+                    onClick={() => onNavigate('nav')}
+                    icon={<Navigation size={24} />}
+
+                    label="Nav Commands"
                 />
             </nav>
 
