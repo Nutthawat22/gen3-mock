@@ -32,15 +32,6 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
 
             <div className="space-y-4 flex-1">
                 <div>
-                    <label className="text-xs text-gray-400 block mb-1">ID</label>
-                    <input
-                        disabled
-                        value={item.id}
-                        className="w-full bg-gray-900 border border-gray-700 rounded p-1 text-xs font-mono text-gray-500"
-                    />
-                </div>
-
-                <div>
                     <label className="text-xs text-gray-400 block mb-1">Name</label>
                     <input
                         type="text"
@@ -51,20 +42,36 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 </div>
 
                 {selectedType === 'waypoint' && (
-                    <div>
-                        <label className="text-xs text-gray-400 block mb-1">Type</label>
-                        <select
-                            value={(item as Waypoint).type}
-                            onChange={(e) => onUpdate(item.id, { type: e.target.value })}
-                            className="w-full bg-gray-700 border border-gray-600 rounded p-1 text-sm text-white focus:border-blue-500 outline-none"
-                        >
-                            <option value="standard">Standard</option>
-                            <option value="charging">Charging</option>
-                            <option value="parking">Parking</option>
-                            <option value="pickup">Pickup</option>
-                            <option value="dropoff">Dropoff</option>
-                        </select>
-                    </div>
+                    <>
+                        <div>
+                            <label className="text-xs text-gray-400 block mb-1">Type</label>
+                            <select
+                                value={(item as Waypoint).type}
+                                onChange={(e) => onUpdate(item.id, { type: e.target.value })}
+                                className="w-full bg-gray-700 border border-gray-600 rounded p-1 text-sm text-white focus:border-blue-500 outline-none"
+                            >
+                                <option value="standard">Standard</option>
+                                <option value="charging">Charging</option>
+                                <option value="parking">Parking</option>
+                                <option value="pickup">Pickup</option>
+                                <option value="dropoff">Dropoff</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="text-xs text-gray-400 block mb-1">Orientation (deg)</label>
+                            <input
+                                type="number"
+                                value={Math.round(((item as Waypoint).orientation * 180) / Math.PI)}
+                                onChange={(e) => {
+                                    const deg = parseFloat(e.target.value);
+                                    const rad = (deg * Math.PI) / 180;
+                                    onUpdate(item.id, { orientation: rad });
+                                }}
+                                className="w-full bg-gray-700 border border-gray-600 rounded p-1 text-sm text-white focus:border-blue-500 outline-none"
+                            />
+                        </div>
+                    </>
                 )}
 
                 {/* Generic Metadata Editor could go here */}

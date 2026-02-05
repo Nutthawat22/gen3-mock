@@ -77,7 +77,9 @@ async function exportNavigationFiles(dirHandle: any, annotations: EditorState['a
             }
         }))
     };
-    await writeFile(dirHandle, 'waypoints.yaml', yaml.dump(waypointsData));
+    // Post-process to remove quotes around 'y' key (js-yaml quotes it for YAML 1.1 safety)
+    const dumpWaypoints = yaml.dump(waypointsData).replace(/'y':/g, 'y:');
+    await writeFile(dirHandle, 'waypoints.yaml', dumpWaypoints);
 
     // Keepout Zones
     const zonesData = {
@@ -90,7 +92,8 @@ async function exportNavigationFiles(dirHandle: any, annotations: EditorState['a
             ]))
         }))
     };
-    await writeFile(dirHandle, 'keepout_zones.yaml', yaml.dump(zonesData));
+    const dumpZones = yaml.dump(zonesData).replace(/'y':/g, 'y:');
+    await writeFile(dirHandle, 'keepout_zones.yaml', dumpZones);
 
     // Nav2 Params (Template)
     const nav2Params = {

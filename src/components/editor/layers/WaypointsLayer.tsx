@@ -49,40 +49,24 @@ export const WaypointsLayer = React.memo<WaypointsLayerProps>(({
                             perfectDrawEnabled={false}
                         />
 
-                        {/* Orientation Arrow */}
-                        {/* Initial rotation is 0 (right). We rotate Group or Arrow? 
-                If we rotate group, text rotates too. Better rotate Arrow only.
-            */}
                         <Arrow
-                            points={[0, 0, 8, 0]} // Shorter arrow
+                            points={[0, 0, 8, 0]}
                             pointerLength={2.5}
                             pointerWidth={2.5}
                             fill={color}
                             stroke={color}
                             strokeWidth={1}
-                            rotation={/* Convert rad to deg */ -wp.orientation * (180 / Math.PI)}
-                        /* NOTE: Konva rotation is clockwise degrees. ROS theta is CCW radians. 
-                           So deg = -rad * 180/PI.
-                           Also, worldToPixel flips Y, so coordinate system is different.
-                           Simple check: Right (0) -> Right. Up (PI/2) -> Up (Negative Y in Canvas).
-                           ROS +Y is Up. Canvas +Y is Down.
-                           So +Theta (CCW) in ROS means pointing more towards +Y (Up).
-                           In Canvas, +Rotation is CW (Down).
-                           So YES, we negate the angle.
-                        */
+                            rotation={-wp.orientation * (180 / Math.PI)}
                         />
 
-                        {/* Label */}
                         <Text
                             text={wp.name}
-                            y={12}
-                            offsetX={10} // Centerish
-                            fontSize={12}
+                            y={5} // Moved closer (was 12)
+                            offsetX={10}
+                            fontSize={10} // Smaller font (was 12)
                             fontStyle="bold"
-                            fill="#00FFFF"
-                            stroke="black"
-                            strokeWidth={1}
-                            listening={false} // Optimization
+                            fill="#3B82F6"
+                            listening={false}
                         />
                     </Group>
                 );
