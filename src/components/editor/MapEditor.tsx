@@ -3,6 +3,7 @@ import yaml from 'js-yaml';
 import { v4 as uuidv4 } from 'uuid';
 import Konva from 'konva';
 import { MapCanvas } from './MapCanvas';
+import { ElementsList } from './ElementsList';
 import { PropertiesPanel } from './PropertiesPanel';
 import { useMapEditorState } from '../../contexts/MapEditorContext';
 import type { MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
@@ -398,7 +399,19 @@ export const MapEditor: React.FC = () => {
                 style={{ display: 'flex', flexDirection: 'row' }} // Force flex layout
             >
 
-                {/* Left: Map Canvas (Flexible Width) */}
+                {/* Left: Elements List (Fixed Width) */}
+                <aside
+                    className="w-32 flex-none bg-gray-800 border-r border-gray-700 overflow-y-auto z-20 flex flex-col"
+                    style={{ width: '8rem', flex: 'none' }}
+                >
+                    <ElementsList
+                        annotations={state.annotations}
+                        selectedId={state.selectedId}
+                        onSelect={(id, type) => dispatch({ type: 'SELECT_ITEM', payload: { id, type } })}
+                    />
+                </aside>
+
+                {/* Center: Map Canvas (Flexible Width) */}
                 <div className="flex-1 relative bg-black min-w-0">
                     <MapCanvas
                         image={state.annotations.mapMetadata.image}

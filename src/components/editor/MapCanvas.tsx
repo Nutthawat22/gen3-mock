@@ -58,15 +58,15 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
 
     const containerRef = useRef<HTMLDivElement>(null);
     const [dimensions, setDimensions] = useState({
-        width: window.innerWidth - 320 - 48,
-        height: window.innerHeight - 56 - 48
+        width: window.innerWidth - 448 - 48,
+        height: window.innerHeight - 56 - 80
     });
 
     React.useEffect(() => {
         const handleResize = () => {
             setDimensions({
-                width: window.innerWidth - 320 - 48,
-                height: window.innerHeight - 56 - 48
+                width: window.innerWidth - 448 - 48,
+                height: window.innerHeight - 56 - 80
             });
         };
 
