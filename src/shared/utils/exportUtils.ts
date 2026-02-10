@@ -14,65 +14,56 @@ async function getDirectory(dirHandle: any, dirName: string) {
     return await dirHandle.getDirectoryHandle(dirName, { create: true });
 }
 
-export async function exportRobotConfig(state: EditorState) {
+export async function saveMapToDisk(state: EditorState, mapName: string) {
+    if (!mapName || mapName.trim() === "") {
+        alert("Please enter a map name.");
+        return;
+    }
+
     try {
-    // @ts-ignore - File System Access API types might not be fully available
+        // @ts-ignore - File System Access API
         const rootHandle = await window.showDirectoryPicker();
         
-        // Create folder structure
-        const configDir = await getDirectory(rootHandle, 'robot_config');
-        const mapsDir = await getDirectory(configDir, 'maps');
-        const navDir = await getDirectory(configDir, 'navigation');
+        // Create the map folder
+        const mapDirHandle = await getDirectory(rootHandle, mapName);
 
-        // 1. Export Map (PGM + YAML)
-        await exportMapFiles(mapsDir, state.annotations.mapMetadata);
+        // 1. Export Map Files (PGM + YAML)
+        await exportMapFiles(mapDirHandle, state.annotations.mapMetadata, mapName);
 
-    // 2. Export Unified Site Config (Waypoints, Zones, Paths)
-        await exportSiteConfig(navDir, state.annotations);
+        // 2. Export Site Config (Waypoints, Zones, Paths)
+        await exportSiteConfig(mapDirHandle, state.annotations);
 
-        // 3. Export Nav2 Params (Template)
-        const nav2Params = {
-            amcl: {
-                ros__parameters: {
-                    use_sim_time: true,
-                    alpha1: 0.2
-                }
-            },
-            bt_navigator: {
-                ros__parameters: {
-                    global_frame: 'map',
-                    robot_base_frame: 'base_link'
-                }
-            }
-        };
-        await writeFile(navDir, 'nav2_params.yaml', yaml.dump(nav2Params));
+        // 3. Export Editor State (JSON) for re-editing
+        await writeFile(mapDirHandle, 'map_annotations.json', JSON.stringify(state.annotations, null, 2));
 
-        alert('Export successful!');
+        alert(`Map "${mapName}" saved successfully!`);
     } catch (error) {
-        console.error('Export failed:', error);
+        console.error('Save failed:', error);
         if ((error as Error).name !== 'AbortError') {
-             alert('Export failed. See console for details.');
+             alert('Save failed. See console for details.');
         }
     }
 }
 
-async function exportMapFiles(dirHandle: any, metadata: MapMetadata) {
+async function exportMapFiles(dirHandle: any, metadata: MapMetadata, mapName: string) {
+    // Generate PGM
+    const pgmBlob = await generatePGMBlob(metadata.image, metadata.width, metadata.height);
+    const pgmFilename = `${mapName}.pgm`;
+
+    if (pgmBlob) {
+        await writeFile(dirHandle, pgmFilename, pgmBlob);
+    }
+
     // Generate YAML
     const mapYaml = {
-        image: 'map.pgm',
+        image: pgmFilename, // Point to the renowned PGM file
         resolution: metadata.resolution,
         origin: metadata.origin,
         negate: metadata.negate,
         occupied_thresh: metadata.occupied_thresh,
         free_thresh: metadata.free_thresh
     };
-    await writeFile(dirHandle, 'map.yaml', yaml.dump(mapYaml));
-
-    // Generate PGM
-    const pgmBlob = await generatePGMBlob(metadata.image, metadata.width, metadata.height);
-    if (pgmBlob) {
-        await writeFile(dirHandle, 'map.pgm', pgmBlob);
-    }
+    await writeFile(dirHandle, `${mapName}.yaml`, yaml.dump(mapYaml));
 }
 
 async function exportSiteConfig(dirHandle: any, annotations: EditorState['annotations']) {
@@ -125,10 +116,6 @@ async function exportSiteConfig(dirHandle: any, annotations: EditorState['annota
     };
 
     // 6. Export to YAML
-    // Post-process to remove quotes around 'y' key if necessary, though simpler is better.
-    // js-yaml's dump usually handles standard keys fine. 'y' might get quoted if it thinks it's a boolean 'yes'?
-    // "y" is indeed a boolean synonym in YAML 1.1, so js-yaml is correct to quote it. 
-    // However, ROS parsers usually handle quoted keys fine. If strict needed, we replace.
     const dumpConfig = yaml.dump(siteConfig).replace(/'y':/g, 'y:');
     
     await writeFile(dirHandle, 'site_config.yaml', dumpConfig);

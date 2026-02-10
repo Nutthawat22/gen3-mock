@@ -8,7 +8,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { useMapEditorState } from '../../contexts/MapEditorContext';
 import type { MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
 import { pixelToWorld } from '../../utils/mapTransforms';
-import { exportRobotConfig } from '../../shared/utils/exportUtils';
+import { saveMapToDisk } from '../../shared/utils/exportUtils';
 
 
 import { useMapEditor } from '../../hooks/useMapEditor';
@@ -23,6 +23,7 @@ export const MapEditor: React.FC = () => {
 
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
     const [selectedMap, setSelectedMap] = useState<string>('');
+    const [mapName, setMapName] = useState<string>('');
 
     // ... (handleFileUpload) ...
 
@@ -358,19 +359,7 @@ export const MapEditor: React.FC = () => {
         });
     };
 
-    const handleSaveJSON = () => {
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.annotations, null, 2));
-        const downloadAnchorNode = document.createElement('a');
-        downloadAnchorNode.setAttribute("href", dataStr);
-        downloadAnchorNode.setAttribute("download", "map_annotations.json");
-        document.body.appendChild(downloadAnchorNode);
-        downloadAnchorNode.click();
-        downloadAnchorNode.remove();
-    };
 
-    const handleExportConfig = async () => {
-        await exportRobotConfig(state);
-    };
 
     const handleDelete = useCallback(() => {
         dispatch({ type: 'DELETE_SELECTED' });
@@ -416,9 +405,29 @@ export const MapEditor: React.FC = () => {
 
                     <div className="w-px h-6 bg-gray-600 mx-1"></div>
 
+                    {/* Unified Save Controls */}
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="text"
+                            placeholder="Map Name"
+                            value={mapName}
+                            onChange={(e) => setMapName(e.target.value)}
+                            className="text-xs bg-gray-700 text-white rounded border border-gray-600 px-2 py-1 w-32"
+                        />
+                        <button
+                            onClick={() => saveMapToDisk(state, mapName)}
+                            className="text-xs bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded text-white font-medium flex items-center gap-1"
+                            title="Save Map & Config"
+                        >
+                            💾 Save Map
+                        </button>
+                    </div>
+
+                    <div className="w-px h-6 bg-gray-600 mx-1"></div>
+
                     {/* Legacy File Input (Hidden or Small) */}
                     <label className="text-xs text-gray-400 cursor-pointer hover:text-white" title="Manual File Upload">
-                        📂 Local
+                        📂 Import
                         <input
                             type="file"
                             multiple
@@ -427,13 +436,6 @@ export const MapEditor: React.FC = () => {
                             className="hidden"
                         />
                     </label>
-
-                    <button onClick={handleSaveJSON} className="text-xs bg-blue-700 hover:bg-blue-600 px-2 py-1 rounded text-white" title="Save JSON">
-                        💾 JSON
-                    </button>
-                    <button onClick={handleExportConfig} className="text-xs bg-purple-700 hover:bg-purple-600 px-2 py-1 rounded text-white" title="Export Config">
-                        📂 Export
-                    </button>
                 </div>
 
                 {/* Toolbar */}
