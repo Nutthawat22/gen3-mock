@@ -16,32 +16,39 @@ GAZEBO_PID=$!
 sleep 8
 
 # 2. Prepare Map for Nav2
+# Create a large empty map (20m x 20m) so the robot is "inside" standard simulation space
 mkdir -p ~/maps
 PLACEHOLDER_MAP=~/maps/placeholder.yaml
 if [ ! -f $PLACEHOLDER_MAP ]; then
-  echo "⚠️ Creating dummy placeholder map..."
+  echo "⚠️ Creating dummy placeholder map (20m x 20m)..."
   echo "image: placeholder.pgm" > $PLACEHOLDER_MAP
   echo "resolution: 0.05" >> $PLACEHOLDER_MAP
-  echo "origin: [0.0, 0.0, 0.0]" >> $PLACEHOLDER_MAP
+  echo "origin: [-10.0, -10.0, 0.0]" >> $PLACEHOLDER_MAP # Center the chart at (0,0)
   echo "negate: 0" >> $PLACEHOLDER_MAP
   echo "occupied_thresh: 0.65" >> $PLACEHOLDER_MAP
   echo "free_thresh: 0.196" >> $PLACEHOLDER_MAP
   
-  # create 10x10 white pgm
-  printf "P5\n10 10\n255\n" > ~/maps/placeholder.pgm
-  dd if=/dev/zero bs=1 count=100 >> ~/maps/placeholder.pgm 2>/dev/null
+  # Create 400x400 white pgm (20m / 0.05 res = 400 px)
+  printf "P5\n400 400\n255\n" > ~/maps/placeholder.pgm
+  # 400*400 = 160000 bytes. Use python to generate large blank file efficiently
+  python3 -c "import sys; sys.stdout.buffer.write(b'\xff' * 160000)" >> ~/maps/placeholder.pgm
 fi
 
 # 3. Launch Nav2 Bringup
-# This starts map_server, amcl, planner, controller, recoveries, bt_navigator
 echo "🧭 Starting Nav2 Bringup..."
 ros2 launch nav2_bringup bringup_launch.py \
   use_sim_time:=True \
   map:=$PLACEHOLDER_MAP \
-  params_file:=/opt/ros/jazzy/share/nav2_bringup/params/nav2_params.yaml \
+  autostart:=True \
+  params_file:=/home/nutthawat/mock-UI/gen3-mock/nav2_params.yaml \
   > /tmp/nav2.log 2>&1 &
 NAV2_PID=$!
-sleep 5
+sleep 10 # Wait for nodes to start up
+
+# 3b. Auto-Initialize AMCL
+# Force initial pose to (0,0) assuming the map origin aligns with spawn
+echo "📍 Sending Initial Pose Estimate (0, 0)..."
+ros2 topic pub -1 /initialpose geometry_msgs/PoseWithCovarianceStamped "{header: {frame_id: 'map'}, pose: {pose: {position: {x: 0.0, y: 0.0, z: 0.0}, orientation: {z: 0.0, w: 1.0}}, covariance: [0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.06853891945200942]}}" > /dev/null 2>&1 &
 
 # 4. Launch RViz2 (Optional, but good for verifying costmaps)
 echo "🖥️  Starting RViz2..."
@@ -105,6 +112,11 @@ EOF
 python3 /tmp/mock_hmi.py > /tmp/mock_hmi.log 2>&1 &
 MOCK_PID=$!
 
+# 7. Twist Converter (Twist -> TwistStamped)
+echo "🔄 Starting Twist Converter..."
+python3 /home/nutthawat/mock-UI/gen3-mock/twist_to_twist_stamped.py > /tmp/converter.log 2>&1 &
+CONVERTER_PID=$!
+
 echo ""
 echo "✅ DEMO RUNNING!"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -113,6 +125,7 @@ echo "  Nav2 PID:      $NAV2_PID"
 echo "  RViz2 PID:     $RVIZ_PID"
 echo "  ROSBridge PID: $ROSBRIDGE_PID"
 echo "  Mock HMI PID:  $MOCK_PID"
+echo "  Converter PID: $CONVERTER_PID"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "📍 ROSBridge: ws://localhost:9090"
@@ -125,7 +138,7 @@ echo ""
 echo "🛑 To stop: Press Ctrl+C"
 
 # Keep script running and forward Ctrl+C
-trap "echo '🛑 Stopping all...'; kill $GAZEBO_PID $NAV2_PID $RVIZ_PID $ROSBRIDGE_PID $MOCK_PID 2>/dev/null; rm -f /tmp/mock_hmi.py; exit" INT TERM
+trap "echo '🛑 Stopping all...'; kill $GAZEBO_PID $NAV2_PID $RVIZ_PID $ROSBRIDGE_PID $MOCK_PID $CONVERTER_PID 2>/dev/null; rm -f /tmp/mock_hmi.py; exit" INT TERM
 
 # Wait for all background processes
 wait

@@ -129,10 +129,26 @@ export const NavCommandsPage: React.FC = () => {
 
     // 4. Send Navigation Command (Goal Pose)
     const sendNavGoal = () => {
-        if (!connected || !selectedWaypointId) return;
+        console.log("[NavCommands] Attempting to send navigation goal...");
+
+        if (!connected) {
+            console.warn("[NavCommands] Failed: Not connected to ROS Bridge.");
+            return;
+        }
+
+        if (!selectedWaypointId) {
+            console.warn("[NavCommands] Failed: No waypoint selected.");
+            return;
+        }
 
         const target = waypoints.find(w => w.id === selectedWaypointId);
-        if (!target) return;
+        if (!target) {
+            console.error(`[NavCommands] Failed: Waypoint ID ${selectedWaypointId} not found in current list.`);
+            return;
+        }
+
+        console.log(`[NavCommands] Selected Target: ${target.name}`);
+        console.log(`[NavCommands] Position: (x=${target.position.x}, y=${target.position.y}), Theta: ${target.orientation}`);
 
         setNavStatus(`Navigating to ${target.name}...`);
 
@@ -153,7 +169,9 @@ export const NavCommandsPage: React.FC = () => {
             }
         };
 
+        console.log("[NavCommands] Publishing to /goal_pose:", JSON.stringify(msg, null, 2));
         publish('/goal_pose', msg, 'geometry_msgs/PoseStamped');
+        console.log("[NavCommands] Publish executed.");
     };
 
     const handleStop = () => {
@@ -172,7 +190,7 @@ export const NavCommandsPage: React.FC = () => {
             {/* Left Control Panel */}
             <aside className="w-80 flex-none bg-gray-800 border-r border-gray-700 flex flex-col p-4 z-10">
                 <h1 className="text-xl font-bold mb-4 flex items-center gap-2">
-                    🚀 Navigation
+                    Navigation
                 </h1>
 
                 {/* Configuration Section */}

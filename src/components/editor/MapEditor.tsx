@@ -86,6 +86,87 @@ export const MapEditor: React.FC = () => {
             }
         }
 
+        // Unified Site Config Loader (YAML)
+        if (yamlFile && !pgmFile && !jsonFile) {
+            const text = await yamlFile.text();
+            try {
+                const data: any = yaml.load(text);
+
+                // Check if it's our unified format
+                if (data.waypoints && data.patrol_routes) {
+                    // 1. Parse Waypoints & Create ID Mapping
+                    const newWaypoints: Waypoint[] = [];
+                    const indexToIdMap: string[] = []; // Index -> New UUID
+
+                    if (Array.isArray(data.waypoints)) {
+                        data.waypoints.forEach((wpData: any) => {
+                            const newId = uuidv4();
+                            indexToIdMap.push(newId);
+                            newWaypoints.push({
+                                id: newId,
+                                name: wpData.name || 'Untitled',
+                                type: wpData.type || 'standard',
+                                position: {
+                                    x: wpData.pose?.x || 0,
+                                    y: wpData.pose?.y || 0
+                                },
+                                orientation: wpData.pose?.theta || 0
+                            });
+                        });
+                    }
+
+                    // 2. Parse Zones
+                    const newZones: Zone[] = [];
+                    if (data.keepout_zones && Array.isArray(data.keepout_zones)) {
+                        data.keepout_zones.forEach((zoneData: any) => {
+                            newZones.push({
+                                id: uuidv4(),
+                                name: zoneData.name || 'Zone',
+                                type: zoneData.type || 'forbidden',
+                                polygon: zoneData.points?.map((p: number[]) => ({ x: p[0], y: p[1] })) || [],
+                                properties: {}
+                            });
+                        });
+                    }
+
+                    // 3. Parse Paths & Resolve Indices
+                    const newPaths: Path[] = [];
+                    if (data.patrol_routes && Array.isArray(data.patrol_routes)) {
+                        data.patrol_routes.forEach((routeData: any) => {
+                            // Map indices [0, 2] -> [UUID_0, UUID_2]
+                            const resolvedWaypoints = (routeData.waypoints || [])
+                                .map((index: number) => indexToIdMap[index])
+                                .filter((id: string) => !!id); // Filter out undefined if bad index
+
+                            newPaths.push({
+                                id: uuidv4(),
+                                name: routeData.name || 'Route',
+                                type: routeData.type || 'patrol',
+                                waypoints: resolvedWaypoints
+                            });
+                        });
+                    }
+
+                    // 4. Dispatch Load
+                    // We construct a partial object matching MapAnnotations structure
+                    // The reducer should handle merging or replacing
+                    const annotationsPayload = {
+                        waypoints: newWaypoints,
+                        zones: newZones,
+                        paths: newPaths,
+                        // Preserve existing map metadata if strictly loading config
+                        // or provide empty if we want to be safe (reducer likely keeps existing if undefined)
+                        mapMetadata: state.annotations.mapMetadata
+                    };
+
+                    dispatch({ type: 'LOAD_ANNOTATIONS', payload: annotationsPayload });
+                    return; // Done
+                }
+            } catch (e) {
+                console.warn("YAML was not a site config, processing as map config if PGM present...");
+            }
+        }
+
         if (yamlFile && pgmFile) {
             const yamlText = await yamlFile.text();
             try {
@@ -111,14 +192,11 @@ export const MapEditor: React.FC = () => {
                 alert("Failed to load map files.");
             }
         } else {
-            // If we only have files, and maybe they just loaded JSON, we don't need to alert if JSON was loaded?
-            // But the original logic alerted if not both YAML and PGM were present, even if JSON was?
-            // Actually original logic checked `if (jsonFile)` INDEPENDENTLY of `if (yamlFile && pgmFile)`.
-            // But the `else` block was attached to `if (yamlFile && pgmFile)`.
-            // So if I loaded JSON but not map, it would alert "Please select both".
-            // We'll keep original behavior for now unless requested.
-            if (!jsonFile) {
-                alert("Please select both a .yaml and a .pgm file.");
+            // Updated validation logic
+            if (!jsonFile && !(yamlFile && !pgmFile)) {
+                // If it wasn't a standalone YAML config and wasn't a JSON...
+                // And we didn't have the pair (checked above), then alert.
+                alert("Please select a valid file set:\n- Map: .yaml + .pgm\n- Config: .yaml (Unified) or .json");
             }
         }
     };

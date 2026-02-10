@@ -1,4 +1,4 @@
-import type { EditorState, MapMetadata, Path } from '../../types/map-editor.types';
+import type { EditorState, MapMetadata } from '../../types/map-editor.types';
 import yaml from 'js-yaml';
 
 // Helper to write a file to a directory handle
@@ -16,23 +16,36 @@ async function getDirectory(dirHandle: any, dirName: string) {
 
 export async function exportRobotConfig(state: EditorState) {
     try {
-        // @ts-ignore - File System Access API types might not be fully available
+    // @ts-ignore - File System Access API types might not be fully available
         const rootHandle = await window.showDirectoryPicker();
         
         // Create folder structure
         const configDir = await getDirectory(rootHandle, 'robot_config');
         const mapsDir = await getDirectory(configDir, 'maps');
         const navDir = await getDirectory(configDir, 'navigation');
-        const missionsDir = await getDirectory(configDir, 'missions');
 
         // 1. Export Map (PGM + YAML)
         await exportMapFiles(mapsDir, state.annotations.mapMetadata);
 
-        // 2. Export Navigation (Waypoints, Zones, Params)
-        await exportNavigationFiles(navDir, state.annotations);
+    // 2. Export Unified Site Config (Waypoints, Zones, Paths)
+        await exportSiteConfig(navDir, state.annotations);
 
-        // 3. Export Missions (Paths)
-        await exportMissionsFiles(missionsDir, state.annotations.paths);
+        // 3. Export Nav2 Params (Template)
+        const nav2Params = {
+            amcl: {
+                ros__parameters: {
+                    use_sim_time: true,
+                    alpha1: 0.2
+                }
+            },
+            bt_navigator: {
+                ros__parameters: {
+                    global_frame: 'map',
+                    robot_base_frame: 'base_link'
+                }
+            }
+        };
+        await writeFile(navDir, 'nav2_params.yaml', yaml.dump(nav2Params));
 
         alert('Export successful!');
     } catch (error) {
@@ -56,74 +69,69 @@ async function exportMapFiles(dirHandle: any, metadata: MapMetadata) {
     await writeFile(dirHandle, 'map.yaml', yaml.dump(mapYaml));
 
     // Generate PGM
-    // We need to fetch the image data from the URL in metadata
-    // metadata.image is a Data URL
     const pgmBlob = await generatePGMBlob(metadata.image, metadata.width, metadata.height);
     if (pgmBlob) {
         await writeFile(dirHandle, 'map.pgm', pgmBlob);
     }
 }
 
-async function exportNavigationFiles(dirHandle: any, annotations: EditorState['annotations']) {
-    // Waypoints
-    const waypointsData = {
-        waypoints: annotations.waypoints.map(wp => ({
-            name: wp.name,
-            type: wp.type,
-            pose: {
-                x: Number(wp.position.x.toFixed(4)),
-                y: Number(wp.position.y.toFixed(4)),
-                theta: Number(wp.orientation.toFixed(4))
-            }
-        }))
-    };
-    // Post-process to remove quotes around 'y' key (js-yaml quotes it for YAML 1.1 safety)
-    const dumpWaypoints = yaml.dump(waypointsData).replace(/'y':/g, 'y:');
-    await writeFile(dirHandle, 'waypoints.yaml', dumpWaypoints);
+async function exportSiteConfig(dirHandle: any, annotations: EditorState['annotations']) {
+    // 1. Create a mapping of Waypoint ID -> Index
+    const waypointIdToIndex = new Map<string, number>();
+    annotations.waypoints.forEach((wp, index) => {
+        waypointIdToIndex.set(wp.id, index);
+    });
 
-    // Keepout Zones
-    const zonesData = {
-        keepout_zones: annotations.zones.map(zone => ({
-            name: zone.name,
-            type: zone.type,
-            points: zone.polygon.map(p => ([
-                Number(p.x.toFixed(4)),
-                Number(p.y.toFixed(4))
-            ]))
-        }))
-    };
-    const dumpZones = yaml.dump(zonesData).replace(/'y':/g, 'y:');
-    await writeFile(dirHandle, 'keepout_zones.yaml', dumpZones);
-
-    // Nav2 Params (Template)
-    const nav2Params = {
-        amcl: {
-            ros__parameters: {
-                use_sim_time: true,
-                alpha1: 0.2
-            }
-        },
-        bt_navigator: {
-            ros__parameters: {
-                global_frame: 'map',
-                robot_base_frame: 'base_link'
-            }
+    // 2. Prepare Waypoints Data
+    const waypointsData = annotations.waypoints.map(wp => ({
+        name: wp.name,
+        type: wp.type,
+        pose: {
+            x: Number(wp.position.x.toFixed(4)),
+            y: Number(wp.position.y.toFixed(4)),
+            theta: Number(wp.orientation.toFixed(4))
         }
-    };
-    await writeFile(dirHandle, 'nav2_params.yaml', yaml.dump(nav2Params));
-}
+    }));
 
-async function exportMissionsFiles(dirHandle: any, paths: Path[]) {
-    const missionsData = {
-        patrol_routes: paths.map(path => ({
-            id: path.id,
+    // 3. Prepare Zones Data
+    const zonesData = annotations.zones.map(zone => ({
+        name: zone.name,
+        type: zone.type,
+        points: zone.polygon.map(p => ([
+            Number(p.x.toFixed(4)),
+            Number(p.y.toFixed(4))
+        ]))
+    }));
+
+    // 4. Prepare Paths Data (Convert UUIDs to Indices)
+    const routesData = annotations.paths.map(path => {
+        // Map waypoint UUIDs to their index in the waypointsData array
+        const waypointIndices = path.waypoints
+            .map(id => waypointIdToIndex.get(id))
+            .filter(index => index !== undefined) as number[];
+
+        return {
             name: path.name,
-            waypoints: path.waypoints // This relies on waypoint IDs matching previous export? 
-            // Better to expand waypoints here or just list IDs? 
-            // Request said "Pre-defined mission paths".
-        }))
+            waypoints: waypointIndices, // Now standard indices: [0, 2, 5]
+            type: path.type
+        };
+    });
+
+    // 5. Construct Unified Object
+    const siteConfig = {
+        waypoints: waypointsData,
+        keepout_zones: zonesData, // Keeping snake_case for ROS conventions
+        patrol_routes: routesData
     };
-    await writeFile(dirHandle, 'patrol_routes.yaml', yaml.dump(missionsData));
+
+    // 6. Export to YAML
+    // Post-process to remove quotes around 'y' key if necessary, though simpler is better.
+    // js-yaml's dump usually handles standard keys fine. 'y' might get quoted if it thinks it's a boolean 'yes'?
+    // "y" is indeed a boolean synonym in YAML 1.1, so js-yaml is correct to quote it. 
+    // However, ROS parsers usually handle quoted keys fine. If strict needed, we replace.
+    const dumpConfig = yaml.dump(siteConfig).replace(/'y':/g, 'y:');
+    
+    await writeFile(dirHandle, 'site_config.yaml', dumpConfig);
 }
 
 // Convert Data URL to PGM Blob (P5 Binary)
