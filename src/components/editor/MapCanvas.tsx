@@ -21,16 +21,18 @@ interface MapCanvasProps {
     onWaypointDrag: (id: string, pos: { x: number, y: number }) => void;
     onPathSelect: (id: string) => void;
     onZoneSelect: (id: string) => void;
-    onZoneVertexDrag: (id: string, idx: number, pos: { x: number, y: number }) => void;
+    onZoneVertexDrag: (id: string, index: number, pxPos: { x: number, y: number }) => void;
+    onControlPointDrag?: (pathId: string, segmentIndex: number, controlIndex: 0 | 1, pos: { x: number, y: number }) => void;
     onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     onMouseMove: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     onMouseUp: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     // Brush props
-    brushSize?: number;
-    brushValue?: number;
-    onMapImageUpdate?: (dataUrl: string) => void;
+    brushSize: number;
+    brushValue: number;
+    onMapImageUpdate: (url: string) => void;
     // Robot Visualization
     robotPose?: { x: number; y: number; yaw: number } | null;
+    showControls?: boolean;
 }
 
 export const MapCanvas: React.FC<MapCanvasProps> = ({
@@ -46,13 +48,15 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     onPathSelect,
     onZoneSelect,
     onZoneVertexDrag,
+    onControlPointDrag,
     onMouseDown,
     onMouseMove,
     onMouseUp,
-    brushSize = 5,
-    brushValue = 0,
+    brushSize,
+    brushValue,
     onMapImageUpdate,
-    robotPose
+    robotPose,
+    showControls
 }) => {
     const stageRef = useRef<Konva.Stage>(null);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -84,10 +88,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
             const stageWidth = dimensions.width;
             const stageHeight = dimensions.height;
 
-            const scaleX = (stageWidth - 40) / metadata.width;
-            const scaleY = (stageHeight - 40) / metadata.height;
+            const scaleX = (stageWidth - 20) / metadata.width;
+            const scaleY = (stageHeight - 20) / metadata.height;
 
-            const fitScale = Math.min(scaleX, scaleY) * 0.8;
+            const fitScale = Math.min(scaleX, scaleY) * 0.95;
 
             const newX = (stageWidth - metadata.width * fitScale) / 2;
             const newY = (stageHeight - metadata.height * fitScale) / 2;
@@ -95,7 +99,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
             setScale(fitScale);
             setPosition({ x: newX, y: newY });
         }
-    }, [metadata, dimensions.width, dimensions.height]);
+    }, [metadata?.image, dimensions.width, dimensions.height]);
 
     // Initialize Canvas Buffer
     React.useEffect(() => {
@@ -258,6 +262,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                     metadata={metadata}
                     selectedId={selectedId}
                     onSelect={onPathSelect}
+                    showControls={showControls}
+                    onControlPointDrag={onControlPointDrag}
                 />
 
                 <WaypointsLayer

@@ -34,9 +34,6 @@ export const WaypointsLayer = React.memo<WaypointsLayerProps>(({
                         y={y}
                         onClick={(e) => {
                             e.cancelBubble = true;
-                        }}
-                        onDblClick={(e) => {
-                            e.cancelBubble = true;
                             onSelect(wp.id);
                         }}
                     >

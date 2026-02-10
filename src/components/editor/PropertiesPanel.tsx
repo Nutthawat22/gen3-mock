@@ -1,5 +1,5 @@
 import React from 'react';
-import type { EditorState, Waypoint } from '../../types/map-editor.types';
+import type { EditorState, Waypoint, Path } from '../../types/map-editor.types';
 
 interface PropertiesPanelProps {
     selectedId: string;
@@ -7,6 +7,8 @@ interface PropertiesPanelProps {
     annotations: EditorState['annotations'];
     onUpdate: (id: string, updates: any) => void;
     onDelete: (id: string) => void;
+    showControls?: boolean;
+    onToggleControls?: (show: boolean) => void;
 }
 
 export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
@@ -14,13 +16,17 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
     selectedType,
     annotations,
     onUpdate,
-    onDelete
+    onDelete,
+    showControls,
+    onToggleControls
 }) => {
     const item = selectedType === 'waypoint'
         ? annotations.waypoints.find(w => w.id === selectedId)
-        // : selectedType === 'path' ? annotations.paths.find(p => p.id === selectedId)
-        // : annotations.zones.find(z => z.id === selectedId);
-        : null; // TODO: Implement others
+        : selectedType === 'path'
+            ? annotations.paths.find(p => p.id === selectedId)
+            : selectedType === 'zone'
+                ? annotations.zones.find(z => z.id === selectedId)
+                : null;
 
     if (!item) return <div className="p-4 text-gray-500">Item not found</div>;
 
@@ -70,6 +76,66 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                                 }}
                                 className="w-full bg-gray-700 border border-gray-600 rounded p-1 text-sm text-white focus:border-blue-500 outline-none"
                             />
+                        </div>
+                    </>
+                )}
+
+                {selectedType === 'path' && (
+                    <>
+                        <div>
+                            <label className="text-xs text-gray-400 block mb-1">Type</label>
+                            <select
+                                value={(item as Path).type}
+                                onChange={(e) => onUpdate(item.id, { type: e.target.value })}
+                                className="w-full bg-gray-700 border border-gray-600 rounded p-1 text-sm text-white focus:border-blue-500 outline-none"
+                            >
+                                <option value="patrol">Patrol</option>
+                                <option value="delivery">Delivery</option>
+                                <option value="custom">Custom</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="text-xs text-gray-400 block mb-1">Waypoints ({(item as Path).waypoints.length})</label>
+                            <div className="bg-gray-700 rounded border border-gray-600 max-h-40 overflow-y-auto">
+                                {(item as Path).waypoints.map((wpId, idx) => {
+                                    const wp = annotations.waypoints.find(w => w.id === wpId);
+                                    return (
+                                        <div key={`${wpId}-${idx}`} className="flex items-center justify-between p-2 text-xs border-b border-gray-600 last:border-0 hover:bg-gray-600">
+                                            <span className="truncate">{idx + 1}. {wp?.name || 'Unknown'}</span>
+                                            <button
+                                                onClick={() => {
+                                                    const newWaypoints = [...(item as Path).waypoints];
+                                                    newWaypoints.splice(idx, 1);
+                                                    onUpdate(item.id, { waypoints: newWaypoints });
+                                                }}
+                                                className="text-red-400 hover:text-red-300"
+                                                title="Remove from path"
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                                {(item as Path).waypoints.length === 0 && (
+                                    <div className="p-2 text-xs text-gray-500 text-center">No waypoints</div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="flex items-center gap-2 cursor-pointer bg-gray-700 p-2 rounded border border-gray-600 hover:bg-gray-600">
+                                <input
+                                    type="checkbox"
+                                    checked={showControls || false}
+                                    onChange={(e) => onToggleControls && onToggleControls(e.target.checked)}
+                                    className="rounded border-gray-500 text-blue-600 focus:ring-blue-500"
+                                />
+                                <span className="text-sm">Edit Curve</span>
+                            </label>
+                            <p className="text-[10px] text-gray-400 mt-1 px-1">
+                                Enable to see and drag curve handles on the map.
+                            </p>
                         </div>
                     </>
                 )}

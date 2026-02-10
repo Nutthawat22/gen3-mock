@@ -204,6 +204,14 @@ export const MapEditor: React.FC = () => {
 
     const [isDragging, setIsDragging] = useState(false);
     const [activeWaypointId, setActiveWaypointId] = useState<string | null>(null);
+    const [showControls, setShowControls] = useState(false);
+
+    const handleControlPointDrag = (pathId: string, segmentIndex: number, controlIndex: 0 | 1, point: { x: number, y: number }) => {
+        dispatch({
+            type: 'UPDATE_PATH_CONTROL',
+            payload: { pathId, segmentIndex, controlIndex, point }
+        });
+    };
 
     const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
         if (state.mode === 'select' || state.mode === 'pan') {
@@ -236,17 +244,6 @@ export const MapEditor: React.FC = () => {
             dispatch({ type: 'ADD_WAYPOINT', payload: newWaypoint });
             setActiveWaypointId(newWaypoint.id);
             setIsDragging(true);
-        } else if (state.mode === 'draw-path') {
-            const newWaypoint: Waypoint = {
-                id: uuidv4(),
-                name: `Pt ${state.annotations.waypoints.length + 1}`,
-                position: worldPos,
-                orientation: 0,
-                type: 'standard'
-            };
-
-            dispatch({ type: 'ADD_WAYPOINT', payload: newWaypoint });
-            addToCurrentPath(newWaypoint.id);
         } else if (state.mode === 'draw-zone') {
             if (state.selectedId && state.selectedType === 'zone') {
                 dispatch({
@@ -512,6 +509,8 @@ export const MapEditor: React.FC = () => {
                         brushSize={state.brushSize}
                         brushValue={state.brushValue}
                         onMapImageUpdate={(url) => dispatch({ type: 'UPDATE_MAP_IMAGE', payload: url })}
+                        showControls={showControls}
+                        onControlPointDrag={handleControlPointDrag}
                     />
                 </div>
 
@@ -582,6 +581,8 @@ export const MapEditor: React.FC = () => {
                                 }
                             }}
                             onDelete={handleDelete}
+                            showControls={showControls}
+                            onToggleControls={setShowControls}
                         />
                     ) : (
                         <div className="flex flex-col items-center justify-center h-full text-gray-500 p-8 text-center select-none">

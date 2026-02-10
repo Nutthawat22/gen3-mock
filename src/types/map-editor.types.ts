@@ -1,12 +1,12 @@
 export interface Point {
-  x: number; // world coordinates in meters
+  x: number;
   y: number;
 }
 
 export interface MapMetadata {
   image: string;
-  resolution: number; // meters per pixel
-  origin: [number, number, number]; // [x, y, theta]
+  resolution: number;
+  origin: [number, number, number];
   occupied_thresh: number;
   free_thresh: number;
   negate: number;
@@ -28,6 +28,8 @@ export interface Path {
   name: string;
   waypoints: string[]; // references to waypoint IDs
   type: 'patrol' | 'delivery' | 'custom';
+  // Bezier Control points. Key: segment index (0 to length-2). Value: [cp1, cp2]
+  controls?: Record<number, [{x: number, y: number}, {x: number, y: number}]>;
   metadata?: Record<string, any>;
 }
 

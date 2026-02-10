@@ -311,6 +311,9 @@ export const NavCommandsPage: React.FC = () => {
                         onMouseDown={() => { }}
                         onMouseMove={() => { }}
                         onMouseUp={() => { }}
+                        brushSize={5}
+                        brushValue={0}
+                        onMapImageUpdate={() => { }}
                         robotPose={robotPose}
                     />
                 ) : (

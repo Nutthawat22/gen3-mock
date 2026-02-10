@@ -47,6 +47,7 @@ type Action =
     | { type: 'UPDATE_ZONE'; payload: { id: string; updates: Partial<Zone> } }
     | { type: 'ADD_ZONE_POINT'; payload: { id: string; point: { x: number; y: number } } }
     | { type: 'UPDATE_ZONE_VERTEX'; payload: { id: string; index: number; point: { x: number; y: number } } }
+    | { type: 'UPDATE_PATH_CONTROL'; payload: { pathId: string; segmentIndex: number; controlIndex: 0 | 1; point: { x: number; y: number } } }
     | { type: 'DELETE_SELECTED' };
 
 
@@ -138,6 +139,29 @@ function editorReducer(state: EditorState, action: Action): EditorState {
                     paths: state.annotations.paths.map(p =>
                         p.id === action.payload.id ? { ...p, ...action.payload.updates } : p
                     )
+                }
+            };
+        case 'UPDATE_PATH_CONTROL':
+            return {
+                ...state,
+                annotations: {
+                    ...state.annotations,
+                    paths: state.annotations.paths.map(p => {
+                        if (p.id !== action.payload.pathId) return p;
+
+                        const newControls = { ...(p.controls || {}) };
+                        const segmentControls = newControls[action.payload.segmentIndex]
+                            ? [...newControls[action.payload.segmentIndex]] as [{ x: number, y: number }, { x: number, y: number }]
+                            : [
+                                { x: 0, y: 0 }, // Should rely on initialization logic in UI if missing, but fallback here
+                                { x: 0, y: 0 }
+                            ] as [{ x: number, y: number }, { x: number, y: number }];
+
+                        segmentControls[action.payload.controlIndex] = action.payload.point;
+                        newControls[action.payload.segmentIndex] = segmentControls;
+
+                        return { ...p, controls: newControls };
+                    })
                 }
             };
         case 'ADD_ZONE':
