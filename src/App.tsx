@@ -12,17 +12,17 @@ import { MapEditorProvider } from './contexts/MapEditorContext';
 const ROBOT_COLORS = ['#00ff00', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
 function App() {
-  const { connected, error, channels, subscribe } = useROSBridge('ws://localhost:9090');
+  const { connected, error, subscribe } = useROSBridge('ws://localhost:3000');
   const { layout, addComponent, removeComponent, updateLayout, resetLayout } = useLayoutState();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activePage, setActivePage] = useState<import('./components/layout/NavigationSidebar').Page>('view');
 
   const [robotsData, setRobotsData] = useState<Map<string, any>>(new Map());
-  const [detectedRobots, setDetectedRobots] = useState<string[]>([]);
+  const [detectedRobots] = useState<string[]>(['robot1']);
   const [mapData, setMapData] = useState<any>(null);
   const [scanData, setScanData] = useState<any>(null);
 
-  const [selectedRobot, setSelectedRobot] = useState<string>('robot1');
+  const [selectedRobot] = useState<string>('robot1');
 
   const getYaw = (q: any) => {
     if (!q) return 0;
@@ -30,33 +30,6 @@ function App() {
     const cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z);
     return Math.atan2(siny_cosp, cosy_cosp);
   };
-
-  // Detect robots from available topics
-  useEffect(() => {
-    if (!connected || channels.length === 0) return;
-
-    const robotNamespaces = new Set<string>();
-
-    channels.forEach(ch => {
-      const match = ch.topic.match(/^\/(robot\d+)\/odom$/);
-      if (match) {
-        robotNamespaces.add(match[1]);
-      }
-    });
-
-    const foundRobots = Array.from(robotNamespaces).sort();
-
-    // Also check for non-namespaced odom (single robot)
-    if (channels.some(ch => ch.topic === '/odom')) {
-      foundRobots.push('default');
-    }
-
-    setDetectedRobots(foundRobots);
-
-    if (foundRobots.length > 0 && !foundRobots.includes(selectedRobot)) {
-      setSelectedRobot(foundRobots[0]);
-    }
-  }, [connected, channels, selectedRobot]);
 
   const robotsDataRef = useRef<Map<string, any>>(new Map());
   const scanDataRef = useRef<any>(null);
@@ -70,15 +43,13 @@ function App() {
       if (scanDataRef.current) {
         setScanData(scanDataRef.current);
       }
-
-
     }, 100);
     return () => clearInterval(interval);
   }, []);
 
   // Subscribe to all detected robots
   useEffect(() => {
-    if (!connected || channels.length === 0) return;
+    if (!connected) return;
 
     if (detectedRobots.length > 0) {
       // Multi-robot setup
@@ -86,19 +57,19 @@ function App() {
         const odomTopic = robotNamespace === 'default' ? '/odom' : `/${robotNamespace}/odom`;
         subscribe(odomTopic, (data) => {
           robotsDataRef.current.set(robotNamespace, data);
-        });
+        }, 'nav_msgs/Odometry');
       });
 
       // Use first robot for scan/camera
       const firstRobot = detectedRobots[0];
       const scanTopic = firstRobot === 'default' ? '/scan' : `/${firstRobot}/scan`;
-      subscribe(scanTopic, (data) => { scanDataRef.current = data; });
+      subscribe(scanTopic, (data) => { scanDataRef.current = data; }, 'sensor_msgs/LaserScan');
 
     }
 
     // Map data changes rarely, so it's fine to set directly, or throttle it too if needed
-    subscribe('/map', setMapData);
-  }, [connected, channels, detectedRobots, subscribe]);
+    subscribe('/map', setMapData, 'nav_msgs/OccupancyGrid');
+  }, [connected, detectedRobots, subscribe]);
 
   // Build robots array for fleet view
   const robots = detectedRobots.map((namespace, index) => {
@@ -165,9 +136,7 @@ function App() {
               scanData={scanData}
               robots={robots}
               connected={connected}
-              error={error}
-              channelCount={channels.length}
-              sidebarOpen={sidebarOpen}
+              error={error} sidebarOpen={sidebarOpen}
               isEditable={activePage === 'edit'}
             />
           )}

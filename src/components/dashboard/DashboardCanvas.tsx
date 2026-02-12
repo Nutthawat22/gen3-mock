@@ -17,7 +17,6 @@ interface DashboardCanvasProps {
     robots: any[];
     connected: boolean;
     error: string | null;
-    channelCount: number;
     sidebarOpen: boolean;
     isEditable?: boolean;
 }
@@ -33,7 +32,6 @@ export function DashboardCanvas({
     robots,
     connected,
     error,
-    channelCount,
     sidebarOpen,
     isEditable = true
 }: DashboardCanvasProps) {
@@ -83,7 +81,6 @@ export function DashboardCanvas({
             case 'connection':
                 props.connected = connected;
                 props.error = error;
-                props.channelCount = channelCount;
                 break;
             case 'map-manager':
                 props.rosbridgeUrl = 'ws://localhost:9090';

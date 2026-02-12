@@ -5,10 +5,9 @@ import type { CSSProperties } from 'react';
 interface ConnectionWidgetProps {
     connected: boolean;
     error: string | null;
-    channelCount: number;
 }
 
-export function ConnectionWidget({ connected, error, channelCount }: ConnectionWidgetProps) {
+export function ConnectionWidget({ connected, error }: ConnectionWidgetProps) {
     const [showTopics, setShowTopics] = useState(false);
 
     return (
@@ -16,7 +15,6 @@ export function ConnectionWidget({ connected, error, channelCount }: ConnectionW
             <ConnectionStatus
                 connected={connected}
                 error={error || undefined}
-                channelCount={channelCount}
                 onToggleTopics={() => setShowTopics(!showTopics)}
                 showingTopics={showTopics}
             />

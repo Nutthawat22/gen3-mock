@@ -1,10 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 
-interface Channel {
-  id: number;
-  topic: string;
-  type: string;
-}
+
 
 interface ROSBridgeMessage {
   op: string;
@@ -18,15 +14,14 @@ interface ROSBridgeMessage {
   id?: string;
 }
 
-export function useROSBridge(url: string, reconnectDelay = 3000) {
+export function useROSBridge(url: string = 'ws://localhost:3000', reconnectDelay = 3000) {
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string>('');
-  const [channels, setChannels] = useState<Channel[]>([]);
   const ws = useRef<WebSocket | null>(null);
   
   // Topic -> [Callback]
   const subscribers = useRef<Map<string, Set<(data: any) => void>>>(new Map());
-  // Topic -> Advertised ID (not strictly needed for simple rosbridge but good for tracking)
+  // Topic -> Advertised ID
   const advertisedTopics = useRef<Set<string>>(new Set());
   
   const reconnectTimeout = useRef<number | undefined>(undefined);
@@ -37,13 +32,12 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
       return;
     }
 
-    // Default to port 9090 if not specified (standard rosbridge port)
-    // But respecting the passed URL.
+    // Connect to our new Node.js server (BFF)
     const socket = new WebSocket(url);
     ws.current = socket;
 
     socket.onopen = () => {
-      console.log('🔌 ROSBridge Connected');
+      console.log('🔌 Server WS Connected');
       setConnected(true);
       setError('');
       
@@ -54,14 +48,8 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
       
       // Re-advertise existing topics
       advertisedTopics.current.forEach(() => {
-          // We don't have the type stored easily here for re-advertise without complexity, 
-          // but usually components will re-advertise on mount/change. 
-          // For now, we rely on components ensuring advertise is called if needed.
-          // Or we can store type in advertisedTopics map.
+         // Re-advertise if needed
       });
-
-      // Fetch topics list
-      updateTopicsList();
     };
 
     socket.onerror = () => {
@@ -70,7 +58,7 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
 
     socket.onclose = () => {
       setConnected(false);
-      console.log('🔌 ROSBridge Disconnected');
+      console.log('🔌 Server WS Disconnected');
       
       if (shouldReconnect.current) {
         setError(`Disconnected. Reconnecting in ${reconnectDelay / 1000}s...`);
@@ -87,21 +75,9 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
           if (topicSubscribers) {
             topicSubscribers.forEach(cb => cb(data.msg)); 
           }
-        } else if (data.op === 'service_response' && data.service === '/rosapi/topics' && data.values) {
-           // Parse topics response
-           const topics = data.values.topics as string[];
-           const types = data.values.types as string[];
-           
-           if (topics && types && topics.length === types.length) {
-               const newChannels: Channel[] = topics.map((t, i) => ({
-                   id: i, // Dummy ID
-                   topic: t,
-                   type: types[i]
-               }));
-               setChannels(newChannels);
-               console.log(`📡 Discovered ${newChannels.length} topics`);
-           }
-        }
+        } 
+        // We no longer handle service_response for topics list here via WS
+        // If we want topics list, we should add an API endpoint for it.
       } catch (err) {
         console.error('Message handling error:', err);
       }
@@ -118,26 +94,11 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
     }
   };
 
-  const updateTopicsList = () => {
-      if (ws.current?.readyState === WebSocket.OPEN) {
-          ws.current.send(JSON.stringify({
-              op: 'call_service',
-              service: '/rosapi/topics',
-              id: 'topics_request'
-          }));
-      }
-  };
-
   useEffect(() => {
     shouldReconnect.current = true;
     connect();
-    
-    // Poll for topics every 5 seconds
-    const interval = setInterval(updateTopicsList, 5000);
-
     return () => {
       shouldReconnect.current = false;
-      clearInterval(interval);
       if (reconnectTimeout.current) {
         clearTimeout(reconnectTimeout.current);
       }
@@ -157,19 +118,9 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
 
     // Return unsubscribe function
     return () => {
-        /* 
-           We generally don't unsubscribe from the server immediately 
-           to avoid thrashing if comp unmounts/remounts quickly.
-           But we remove the local callback.
-        */
        const subs = subscribers.current.get(topic);
        if (subs) {
            subs.delete(callback);
-           if (subs.size === 0) {
-               // Optional: send unsubscribe op to server
-               // ws.current?.send(JSON.stringify({ op: 'unsubscribe', topic }));
-               // subscribers.current.delete(topic);
-           }
        }
     };
   }, []);
@@ -179,13 +130,10 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
       return;
     }
     
-    // Note: ROSBridge doesn't strictly require advertise before publish, 
-    // but it's good practice to provide type if known or previously advertised.
-    
     ws.current.send(JSON.stringify({
       op: 'publish',
       topic: topic,
-      type: type, // Optional but helpful
+      type: type, 
       msg: message
     }));
   }, []);
@@ -201,5 +149,5 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
       }));
   }, []);
 
-  return { connected, error, channels, subscribe, publish, advertise };
+  return { connected, error, subscribe, publish, advertise };
 }

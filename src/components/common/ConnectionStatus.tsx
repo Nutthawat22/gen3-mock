@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react';
 interface ConnectionStatusProps {
     connected: boolean;
     error?: string;
-    channelCount: number;
     onToggleTopics?: () => void;
     onToggleDebug?: () => void;
     showingTopics?: boolean;
@@ -12,7 +11,6 @@ interface ConnectionStatusProps {
 export function ConnectionStatus({
     connected,
     error,
-    channelCount,
     onToggleTopics,
     onToggleDebug,
     showingTopics
@@ -28,7 +26,7 @@ export function ConnectionStatus({
                     <div style={{ display: 'flex', gap: '10px' }}>
                         {onToggleTopics && (
                             <button onClick={onToggleTopics} style={buttonStyle}>
-                                {showingTopics ? 'Hide' : 'Show'} Topics ({channelCount})
+                                {showingTopics ? 'Hide' : 'Show'} Topics
                             </button>
                         )}
                         {onToggleDebug && (
