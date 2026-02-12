@@ -21,8 +21,8 @@ function setupWebSocket(wss, ros) {
                     console.log(`Client subscribed to ${data.topic}`);
                     subscriptions.add(data.topic);
                     
-                    if (ros && ros.isConnected) {
-                        // Real ROS Connection
+                    // Always attempt to subscribe. Roslibjs should handle reconnection if the ROS object persists.
+                    if (ros) {
                         const topicOptions = {
                             ros: ros,
                             name: data.topic
@@ -42,37 +42,6 @@ function setupWebSocket(wss, ros) {
                                  }));
                              }
                         });
-                    } else {
-                        // Fallback Mock Placeholder
-                        console.log(`Using Mock Fallback for ${data.topic}`);
-                        
-                        if (data.topic.endsWith('/odom')) {
-                            const interval = setInterval(() => {
-                                if (ws.readyState !== WebSocket.OPEN) return;
-                                const msg = {
-                                    header: { stamp: { sec: Date.now() / 1000, nanosec: 0 }, frame_id: 'odom' },
-                                    pose: {
-                                        pose: {
-                                            position: { x: Math.sin(Date.now() / 2000) * 2, y: Math.cos(Date.now() / 2000) * 2, z: 0 },
-                                            orientation: { x: 0, y: 0, z: 0, w: 1 }
-                                        }
-                                    }
-                                };
-                                ws.send(JSON.stringify({ op: 'publish', topic: data.topic, msg: msg }));
-                            }, 100);
-                            mockIntervals.add(interval);
-                        } else if (data.topic.endsWith('/scan')) {
-                             const interval = setInterval(() => {
-                                if (ws.readyState !== WebSocket.OPEN) return;
-                                const msg = {
-                                    header: { stamp: { sec: Date.now() / 1000, nanosec: 0 }, frame_id: 'base_link' },
-                                    angle_min: -3.14, angle_max: 3.14, angle_increment: 0.017,
-                                    ranges: new Array(360).fill(0).map(() => 2.0 + Math.random() * 0.5)
-                                };
-                                ws.send(JSON.stringify({ op: 'publish', topic: data.topic, msg: msg }));
-                            }, 200);
-                            mockIntervals.add(interval);
-                        }
                     }
                 }
             } catch (e) {

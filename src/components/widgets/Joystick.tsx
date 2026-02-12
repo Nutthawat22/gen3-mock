@@ -8,7 +8,7 @@ interface JoystickProps {
 
 export function Joystick({
     rosbridgeUrl = 'ws://localhost:9090',
-    topic = '/cmd_vel',
+    topic = '/robot1/cmd_vel',
     frameId = 'base_link'
 }: JoystickProps) {
     const [joystickPos, setJoystickPos] = useState({ x: 0, y: 0 });

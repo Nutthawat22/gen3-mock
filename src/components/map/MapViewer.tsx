@@ -200,6 +200,9 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
                 const robotX = (robotPose.x - origin.position.x) / resolution * renderScale;
                 const robotY = canvas.height - ((robotPose.y - origin.position.y) / resolution * renderScale);
 
+                // Debug Log (Throttle or conditional)
+                // if (Math.random() < 0.05) console.log("MapViewer Drawing Robot:", { pose: robotPose, x: robotX, y: robotY, canvasH: canvas.height, origin: origin.position });
+
                 const robotRadius = (0.2 / resolution) * renderScale;
                 const directionLength = (0.4 / resolution) * renderScale;
 

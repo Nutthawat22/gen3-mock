@@ -15,7 +15,11 @@ function connectToRos(url) {
         });
 
         ros.on('error', (error) => {
-            console.error('Error connecting to ROSBridge:', error);
+            if (error.code === 'ECONNREFUSED') {
+                console.log('ROS Bridge not found (ECONNREFUSED). Is it running?');
+            } else {
+                console.error('ROS Bridge Error:', error.message || error);
+            }
             ros.isConnected = false;
         });
 
@@ -33,7 +37,8 @@ function connectToRos(url) {
     try {
         ros.connect(url);
     } catch(err) {
-        console.error("Initial connection error:", err);
+        // console.error("Initial connection error:", err); // Suppress verbose initial error
+        console.log("Waiting for ROS Bridge...");
     }
 
     return ros;

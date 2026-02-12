@@ -18,11 +18,11 @@ function App() {
   const [activePage, setActivePage] = useState<import('./components/layout/NavigationSidebar').Page>('view');
 
   const [robotsData, setRobotsData] = useState<Map<string, any>>(new Map());
-  const [detectedRobots] = useState<string[]>(['robot1']);
+  const [detectedRobots] = useState<string[]>(['default']);
   const [mapData, setMapData] = useState<any>(null);
   const [scanData, setScanData] = useState<any>(null);
 
-  const [selectedRobot] = useState<string>('robot1');
+  const [selectedRobot] = useState<string>('default');
 
   const getYaw = (q: any) => {
     if (!q) return 0;
@@ -38,6 +38,7 @@ function App() {
   useEffect(() => {
     const interval = setInterval(() => {
       // triggers re-render with latest data at 10Hz
+      // console.log("Broadcasting robot data:", Array.from(robotsDataRef.current.entries()));
       setRobotsData(new Map(robotsDataRef.current));
 
       if (scanDataRef.current) {

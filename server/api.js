@@ -12,20 +12,22 @@ router.get('/maps', (req, res) => {
     const client = new ROSLIB.Service({
         ros: ros,
         name: '/hmi_manager/list_maps',
-        serviceType: 'hmi_manager/srv/ListMaps' // Verify type!
+        serviceType: 'std_srvs/Trigger'
     });
 
     const request = new ROSLIB.ServiceRequest({});
 
     client.callService(request, (result) => {
-        // Parse result.message if it's JSON string
         try {
-             // Adapt based on actual service response structure
-             res.json(result); 
+             // The mock HMI returns JSON string in the 'message' field
+             const data = JSON.parse(result.message);
+             res.json({ success: true, data: data });
         } catch (e) {
-             res.status(500).json({ error: 'Failed to parse response' });
+             console.error("Failed to parse ListMaps response:", e);
+             res.status(500).json({ error: 'Failed to parse map list response' });
         }
     }, (error) => {
+        console.error("Service call failed:", error);
         res.status(500).json({ error: error });
     });
 });
