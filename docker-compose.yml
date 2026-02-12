@@ -13,3 +13,9 @@ services:
     environment:
       # Configure Nginx to proxy /api requests to the host machine's backend
       - BACKEND_URL=http://host.docker.internal:3000
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
