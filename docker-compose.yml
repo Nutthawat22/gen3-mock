@@ -1,0 +1,15 @@
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        # Bake the API URL into the build to point to the internal Nginx proxy
+        VITE_API_URL: /api
+    ports:
+      - "80:80"
+    extra_hosts:
+      # Allow access to host machine via host.docker.internal
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Configure Nginx to proxy /api requests to the host machine's backend
+      - BACKEND_URL=http://host.docker.internal:3000
