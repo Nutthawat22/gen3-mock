@@ -128,12 +128,7 @@ export function useMapManager({ rosbridgeUrl }: MapManagerProps) {
   const listMaps = useCallback(async (): Promise<string[]> => {
       try {
           const result = await api.maps.list();
-          // Result might be direct value or ServiceResponse object depending on server.
-          // In api.js we returned `res.json(result)` which was the ROSLIB service response.
-          // Let's assume server normalized it or we parse it here.
-          // Actually, our server code in api.js returned the raw ROSLIB result.
-          // Ideally server should unwrap it. For now, let's assume valid data or adjust server.
-          // Let's assume server returns { maps: [...] } or just [...]
+
           
           if (result.values && result.values.message) {
               // Parse backend message format if it's still raw

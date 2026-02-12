@@ -50,7 +50,6 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
         wsRef.current = ws;
 
         ws.onopen = () => {
-            console.log('✅ ROSBridge connected');
             setRosbridgeConnected(true);
 
             // Advertise /cmd_vel
@@ -67,7 +66,6 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
         };
 
         ws.onclose = () => {
-            console.log('🔌 ROSBridge disconnected');
             setRosbridgeConnected(false);
         };
 
@@ -117,7 +115,7 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
     useEffect(() => {
         if (!mapData) return;
 
-        console.time('MapGen');
+
         const { width, height } = mapData.info;
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = width;
@@ -155,8 +153,6 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
         // Store the generated map image
         mapCanvasRef.current = tempCanvas;
         setUpdateCount(c => c + 1); // Trigger render
-        console.timeEnd('MapGen');
-        console.log(`🗺️ Map updated: ${width}x${height}`);
     }, [mapData]);
 
     // 2. Main Render Loop: Composes Map + Robot (Updates on Pose, Zoom, or Map change)
@@ -304,7 +300,6 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
                     angular: { x: 0.0, y: 0.0, z: 0.0 }
                 }
             }));
-            console.log('⏹️ Stop command sent');
         }
     };
 

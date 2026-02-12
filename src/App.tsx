@@ -57,18 +57,18 @@ function App() {
         const odomTopic = robotNamespace === 'default' ? '/odom' : `/${robotNamespace}/odom`;
         subscribe(odomTopic, (data) => {
           robotsDataRef.current.set(robotNamespace, data);
-        }, 'nav_msgs/Odometry');
+        });
       });
 
       // Use first robot for scan/camera
       const firstRobot = detectedRobots[0];
       const scanTopic = firstRobot === 'default' ? '/scan' : `/${firstRobot}/scan`;
-      subscribe(scanTopic, (data) => { scanDataRef.current = data; }, 'sensor_msgs/LaserScan');
+      subscribe(scanTopic, (data) => { scanDataRef.current = data; });
 
     }
 
     // Map data changes rarely, so it's fine to set directly, or throttle it too if needed
-    subscribe('/map', setMapData, 'nav_msgs/OccupancyGrid');
+    subscribe('/map', setMapData);
   }, [connected, detectedRobots, subscribe]);
 
   // Build robots array for fleet view

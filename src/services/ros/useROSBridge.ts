@@ -37,7 +37,7 @@ export function useROSBridge(url: string = 'ws://localhost:3000', reconnectDelay
     ws.current = socket;
 
     socket.onopen = () => {
-      console.log('🔌 Server WS Connected');
+
       setConnected(true);
       setError('');
       
@@ -58,7 +58,7 @@ export function useROSBridge(url: string = 'ws://localhost:3000', reconnectDelay
 
     socket.onclose = () => {
       setConnected(false);
-      console.log('🔌 Server WS Disconnected');
+
       
       if (shouldReconnect.current) {
         setError(`Disconnected. Reconnecting in ${reconnectDelay / 1000}s...`);

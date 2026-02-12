@@ -40,9 +40,7 @@ export const PathsLayer = React.memo<PathsLayerProps>(({
                 d += `M ${start.x} ${start.y}`;
 
                 for (let i = 0; i < pathWaypoints.length - 1; i++) {
-                    // const p1 = pathWaypoints[i]; // Unused
                     const p2 = pathWaypoints[i + 1];
-                    // const p1Px = worldToPixel(p1.position, metadata); // Unused
                     const p2Px = worldToPixel(p2.position, metadata);
 
                     if (showControls && path.controls && path.controls[i]) {
