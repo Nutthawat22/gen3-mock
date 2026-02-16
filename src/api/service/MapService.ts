@@ -1,7 +1,8 @@
 import type { ApiResponse } from "../model/CommonInterfaces";
 
-// const API_Base_URL = `http://${window.location.hostname}:8000`;
-const API_Base_URL = 'http://192.168.133.199:8000'; //endpoint for testing
+import { AppConfig } from "../../config";
+
+const API_Base_URL = AppConfig.API_BASE_URL;
 
 export const MapService = {
     getMapList: async (): Promise<string[]> => {
@@ -63,15 +64,13 @@ export const MapService = {
     },
 
     loadMap: async (mapName: string): Promise<void> => {
-        // ... (legacy loadMap implementation or remove if not needed)
-        // Keeping it for now as user didn't ask to remove, but getMap is what we use for Editor
         try {
-            const response = await fetch(`${API_Base_URL}/maps/load`, {
+            const response = await fetch(`${API_Base_URL}/map`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ mapName })
+                body: JSON.stringify({ map_name: mapName })
             });
              if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);

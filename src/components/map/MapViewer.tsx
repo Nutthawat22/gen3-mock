@@ -1,18 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-
-interface OccupancyGrid {
-    info: {
-        resolution: number;
-        width: number;
-        height: number;
-        origin: {
-            position: { x: number; y: number; z: number };
-            orientation: { x: number; y: number; z: number; w: number };
-        };
-    };
-    data: number[] | Int8Array;
-}
+import { webSocketService } from '../../api/service/WebSocketService';
+import type { OccupancyGrid } from '../../types/map-editor.types';
 
 interface MapViewerProps {
     mapData: OccupancyGrid | null;
@@ -49,113 +38,23 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
     const [internalMapData, setInternalMapData] = useState<OccupancyGrid | null>(null);
     const [internalRobotPose, setInternalRobotPose] = useState<{ x: number; y: number; yaw: number } | null>(null);
 
-    // Determines effective map/robot data (Prop overrides internal? Or Vice Versa? Usually internal if connected)
+    // Determines effective map/robot data
     const effectiveMapData = internalMapData || mapData;
     const effectiveRobotPose = internalRobotPose || robotPose;
 
-    // Use specific IP for the new backend
-    const WS_BASE_URL = 'ws://192.168.133.199:9090';
-
-    // WebSocket for Map Updates (/ws/map)
+    // Use WebSocketService for subscriptions
     useEffect(() => {
-        let ws: WebSocket | null = null;
-        let reconnectTimeout: any;
+        const unsubscribeMap = webSocketService.subscribeMap((data: OccupancyGrid) => {
+            setInternalMapData(data);
+        });
 
-        const connect = () => {
-            ws = new WebSocket(`${WS_BASE_URL}/ws/map`);
-
-            ws.onopen = () => {
-                console.log('✅ Connected to /ws/map');
-            };
-
-            ws.onmessage = async (event) => {
-                try {
-                    const msg = JSON.parse(event.data);
-                    // Expected format:
-                    // { header: {...}, info: { resolution, width, height, origin: {...} }, data: "base64..." }
-
-                    if (msg.info && msg.data) {
-                        // Decode Base64 data to Int8Array
-                        const binaryString = atob(msg.data);
-                        const len = binaryString.length;
-                        const bytes = new Int8Array(len);
-                        for (let i = 0; i < len; i++) {
-                            bytes[i] = binaryString.charCodeAt(i);
-                        }
-
-                        const newMapData: OccupancyGrid = {
-                            info: msg.info,
-                            data: bytes
-                        };
-                        setInternalMapData(newMapData);
-                    }
-                } catch (e) {
-                    console.error("Error parsing /ws/map message:", e);
-                }
-            };
-
-            ws.onclose = () => {
-                console.log('🔌 Disconnected from /ws/map, reconnecting...');
-                reconnectTimeout = setTimeout(connect, 3000);
-            };
-
-            ws.onerror = (e) => {
-                console.error("❌ Error on /ws/map:", e);
-                ws?.close();
-            };
-        };
-
-        connect();
+        const unsubscribeOdom = webSocketService.subscribeOdom((data: { x: number; y: number; yaw: number }) => {
+            setInternalRobotPose(data);
+        });
 
         return () => {
-            if (ws) ws.close();
-            clearTimeout(reconnectTimeout);
-        };
-    }, []);
-
-    // WebSocket for Odom Updates (/ws/odom)
-    useEffect(() => {
-        let ws: WebSocket | null = null;
-        let reconnectTimeout: any;
-
-        const connect = () => {
-            ws = new WebSocket(`${WS_BASE_URL}/ws/odom`);
-
-            ws.onopen = () => {
-                console.log('✅ Connected to /ws/odom');
-            };
-
-            ws.onmessage = (event) => {
-                try {
-                    const msg = JSON.parse(event.data);
-                    // Expected format: { x: 1, y: 2, yaw: 0, lin_x: 0, ang_z: 0 }
-                    if (typeof msg.x === 'number' && typeof msg.y === 'number' && typeof msg.yaw === 'number') {
-                        setInternalRobotPose({
-                            x: msg.x,
-                            y: msg.y,
-                            yaw: msg.yaw
-                        });
-                    }
-                } catch (e) {
-                    console.error("Error parsing /ws/odom message:", e);
-                }
-            };
-
-            ws.onclose = () => {
-                console.log('🔌 Disconnected from /ws/odom, reconnecting...');
-                reconnectTimeout = setTimeout(connect, 3000);
-            };
-            ws.onerror = (e) => {
-                console.error("❌ Error on /ws/odom:", e);
-                ws?.close();
-            };
-        };
-
-        connect();
-
-        return () => {
-            if (ws) ws.close();
-            clearTimeout(reconnectTimeout);
+            unsubscribeMap();
+            unsubscribeOdom();
         };
     }, []);
 

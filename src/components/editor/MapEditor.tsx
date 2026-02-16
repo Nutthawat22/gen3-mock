@@ -16,25 +16,19 @@ import { useMapEditor } from '../../hooks/useMapEditor';
 import { useMapManager } from '../../hooks/useMapManager';
 import { parsePGM } from '../../utils/mapParsers';
 
+import { AppConfig } from '../../config';
+
+// ...
+
 export const MapEditor: React.FC = () => {
     const { state, dispatch } = useMapEditorState();
-    const rosBridgeUrl = `ws://${window.location.hostname}:9090`; // MapEditor usually uses 9090 for standard bridge? Or 3000? 
-    // NavCommandsPage uses 3000 (BFF?). MapEditor used 9090 in the file I read.
-    // If they are moving to a docker setup with backend, maybe they want 3000?
-    // The user said "backend server in another container".
-    // I shall stick to keeping existing ports but making hostname dynamic.
-
-    // Get listMaps from useMapManager
-    // Get useMapManager (we might still need it for other things, or removing if unused)
+    const rosBridgeUrl = AppConfig.WS_BASE_URL;
     const { } = useMapManager({ rosbridgeUrl: rosBridgeUrl });
-    // Get loadMap from useMapEditor
     const { loadMap } = useMapEditor(rosBridgeUrl);
 
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
     const [selectedMap, setSelectedMap] = useState<string>('');
     const [mapName, setMapName] = useState<string>('');
-
-    // ... (handleFileUpload) ...
 
     const processMapLoad = (dataUrl: string, metadata: any) => {
         dispatch({

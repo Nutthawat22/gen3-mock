@@ -11,8 +11,12 @@ import { MapEditorProvider } from './contexts/MapEditorContext';
 
 const ROBOT_COLORS = ['#00ff00', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
+import { AppConfig } from './config';
+
+// ...
+
 function App() {
-  const { connected, error, channels, subscribe } = useROSBridge('ws://localhost:9090');
+  const { connected, error, channels, subscribe } = useROSBridge(AppConfig.WS_BASE_URL);
   const { layout, addComponent, removeComponent, updateLayout, resetLayout } = useLayoutState();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activePage, setActivePage] = useState<import('./components/layout/NavigationSidebar').Page>('view');

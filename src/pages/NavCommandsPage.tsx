@@ -2,17 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { useROSBridge } from '../services/ros/useROSBridge';
 import { useMapManager } from '../hooks/useMapManager';
 import { MapCanvas } from '../components/editor/MapCanvas';
-import type { MapMetadata, Waypoint, MapAnnotations } from '../types/map-editor.types';
-import yaml from 'js-yaml';
-import { v4 as uuidv4 } from 'uuid';
-import { parsePGM, occupancyGridToDataURL } from '../utils/mapParsers';
-// import { api } from '../services/api'; // Removed API usage for map loading
+import type { MapMetadata, Waypoint } from '../types/map-editor.types';
+import { occupancyGridToDataURL } from '../utils/mapParsers';
+import { MapService } from '../api/service/MapService';
+import { webSocketService } from '../api/service/WebSocketService';
 import type { GoalPose } from '@/api/model/RobotInterfaces';
+import { AppConfig } from '../config';
+
 
 export const NavCommandsPage: React.FC = () => {
     // ROS & State
-    const { connected, subscribe, publish } = useROSBridge('ws://localhost:9090'); // Changed to 9090 as likely default
-    const { listMaps, loadStaticMap, loading: mapLoading, connected: mapManagerConnected } = useMapManager({ rosbridgeUrl: 'ws://localhost:9090' });
+    const { connected, publish } = useROSBridge(AppConfig.WS_BASE_URL);
+    const { loading: mapLoading } = useMapManager({ rosbridgeUrl: AppConfig.WS_BASE_URL });
+    const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
 
     // Config Selection
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
@@ -22,7 +24,6 @@ export const NavCommandsPage: React.FC = () => {
     // Map Data
     const [mapImage, setMapImage] = useState<string | null>(null);
     const [mapMetadata, setMapMetadata] = useState<MapMetadata | null>(null);
-    const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
 
     // Robot State
     const [robotPose, setRobotPose] = useState<{ x: number, y: number, yaw: number } | null>(null);
@@ -30,55 +31,73 @@ export const NavCommandsPage: React.FC = () => {
 
     // Command State
     const [selectedWaypointId, setSelectedWaypointId] = useState<string | null>(null);
-    const [isUploading, setIsUploading] = useState(false);
 
-    // 1. Fetch Map List when manager connects
-    useEffect(() => {
-        if (mapManagerConnected) {
-            listMaps().then(setAvailableMaps);
-        }
-    }, [mapManagerConnected, listMaps]);
 
-    // 2. Robot Odometry & Map Subscription
-    useEffect(() => {
-        if (!connected) return;
+    // ...
 
-        const getYaw = (q: any) => {
-            if (!q) return 0;
-            const siny_cosp = 2 * (q.w * q.z + q.x * q.y);
-            const cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z);
-            return Math.atan2(siny_cosp, cosy_cosp);
-        };
-
-        const subOdom = subscribe('/odom', (msg: any) => {
-            if (msg?.pose?.pose) {
-                const pos = msg.pose.pose.position;
-                const orient = msg.pose.pose.orientation;
-                setRobotPose({
-                    x: pos.x,
-                    y: pos.y,
-                    yaw: getYaw(orient)
-                });
+    // 1. Fetch Map List manual trigger (Matches MapEditor approach)
+    const fetchMapList = async () => {
+        try {
+            const maps = await MapService.getMapList();
+            setAvailableMaps(maps);
+            if (maps.length > 0 && !selectedMapName) {
+                setSelectedMapName(maps[0]);
             }
+        } catch (e) {
+            console.error("Failed to list maps via MapService:", e);
+            alert("Failed to fetch map list from server.");
+        }
+    };
+
+    // Remove auto-fetch if we want purely manual, or keep it. MapEditor has manual button.
+    // We'll keep the useEffect but make it use MapService if we want auto-load on mount, 
+    // OR just rely on the button as requested. 
+    // The user said "implement the same 'get map list' button". 
+    // I will add the button and optional auto-fetch.
+
+    useEffect(() => {
+        // Optional: Auto-fetch on mount
+        fetchMapList();
+    }, []);
+
+
+    // ... inside return ...
+
+
+
+    // ...
+
+    // 2. Robot Odometry & Map Subscription via WebSocketService
+    useEffect(() => {
+        // Connect Odom
+        const unsubOdom = webSocketService.subscribeOdom((data: { x: number; y: number; yaw: number }) => {
+            setRobotPose({
+                x: data.x,
+                y: data.y,
+                yaw: data.yaw
+            });
         });
 
-        // Subscribe to /map directly from ROS
-        const subMap = subscribe('/map', (msg: any) => {
-            console.log("Received map update from ROS");
-            const result = occupancyGridToDataURL(msg);
+        // Connect Map
+        const unsubMap = webSocketService.subscribeMap((data: any) => { // data is OccupancyGrid but using any to avoid type collision with local interface if exists, or imported one. 
+            // actually we imported MapMetadata etc, but OccupancyGrid might not be imported. 
+            // Let's check imports.
+            console.log("Received map update from WebSocketService");
+            // Convert the typed OccupancyGrid to the format expected by our parser (which is basically the same)
+            const result = occupancyGridToDataURL(data);
             if (result) {
                 setMapImage(result.dataUrl);
                 setMapMetadata({
                     image: result.dataUrl,
-                    resolution: msg.info.resolution,
+                    resolution: data.info.resolution,
                     origin: [
-                        msg.info.origin.position.x,
-                        msg.info.origin.position.y,
-                        0 // Yaw is usually ignored for origin in 2D map metadata for this viewer
+                        data.info.origin.position.x,
+                        data.info.origin.position.y,
+                        0
                     ],
                     width: result.width,
                     height: result.height,
-                    occupied_thresh: 0.65, // Standard defaults
+                    occupied_thresh: 0.65,
                     free_thresh: 0.196,
                     negate: 0
                 });
@@ -86,132 +105,31 @@ export const NavCommandsPage: React.FC = () => {
         });
 
         return () => {
-            if (subOdom) subOdom();
-            if (subMap) subMap();
+            unsubOdom();
+            unsubMap();
         };
-    }, [connected, subscribe]);
+    }, []);
 
-    // 3. Load Map & Config (Using Map Manager - Direct ROS Service)
+    // 3. Load Map & Config (Using MapService - HTTP API)
     const handleLoadConfig = async () => {
         if (!selectedMapName) return;
         setIsLoading(true);
         try {
-            // 1. Tell ROS to load the static map (this triggers /map update)
-            await loadStaticMap(selectedMapName);
+            // 1. Tell API to load the map (this triggers /map update via ROS on backend)
+            await MapService.loadMap(selectedMapName);
 
-            // We no longer fetch from API. We rely on the /map subscription above.
-            // Note: Waypoints are not loaded because they were in a JSON file on server.
-            // If we need waypoints, we might need to load them via a different mechanism
-            // or accept they are empty for now.
+            // We no longer fetch from API directly here. We rely on the /map subscription above.
             setWaypoints([]);
 
-        } catch (e) {
+        } catch (e: any) {
             console.error(e);
-            alert("Failed to load map.");
+            alert(`Failed to load map: ${e.message}`);
         } finally {
             setIsLoading(false);
         }
     };
 
-    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
 
-        let yamlFile: File | null = null;
-        let pgmFile: File | null = null;
-        let jsonFile: File | null = null;
-
-        // Categorize files
-        for (let i = 0; i < files.length; i++) {
-            const file = files[i];
-            if (file.name.endsWith('.yaml') || file.name.endsWith('.yml')) {
-                yamlFile = file;
-            } else if (file.name.endsWith('.pgm')) {
-                pgmFile = file;
-            } else if (file.name.endsWith('.json')) {
-                jsonFile = file;
-            }
-        }
-
-        // 1. Handle JSON (Waypoints/Metadata from Editor)
-        if (jsonFile) {
-            const text = await jsonFile.text();
-            try {
-                const data = JSON.parse(text) as MapAnnotations;
-                if (data.waypoints) {
-                    setWaypoints(data.waypoints);
-                }
-                if (data.mapMetadata) {
-                    setMapMetadata(data.mapMetadata);
-                    // If JSON contains image data (full save), load it
-                    if (data.mapMetadata.image) {
-                        setMapImage(data.mapMetadata.image);
-                    }
-                }
-            } catch (err) {
-                console.error(err);
-                alert("Failed to parse JSON file");
-            }
-        }
-
-        // 2. Handle PGM + YAML (Map Image + Metadata)
-        if (yamlFile && pgmFile) {
-            try {
-                const yamlText = await yamlFile.text();
-                const parsed: any = yaml.load(yamlText);
-                const pgmBuffer = await pgmFile.arrayBuffer();
-                const { width, height, dataUrl } = parsePGM(pgmBuffer);
-
-                const metadata: MapMetadata = {
-                    image: dataUrl,
-                    resolution: parsed.resolution,
-                    origin: parsed.origin,
-                    occupied_thresh: parsed.occupied_thresh,
-                    free_thresh: parsed.free_thresh,
-                    negate: parsed.negate,
-                    width: width,
-                    height: height
-                };
-
-                setMapImage(dataUrl);
-                setMapMetadata(metadata);
-            } catch (err) {
-                console.error("Error loading map:", err);
-                alert("Failed to load map files (PGM+YAML).");
-            }
-        }
-
-        // 3. Handle Standalone YAML (Waypoints only, legacy/simple format)
-        if (yamlFile && !pgmFile && !jsonFile) {
-            try {
-                const content = await yamlFile.text();
-                const parsed = yaml.load(content) as any;
-
-                // If it looks like a simple waypoint list
-                if (parsed && Array.isArray(parsed.waypoints)) {
-                    const newWaypoints: Waypoint[] = parsed.waypoints.map((wp: any) => ({
-                        id: uuidv4(),
-                        name: wp.name,
-                        type: wp.type || 'standard',
-                        position: { x: wp.pose.x, y: wp.pose.y },
-                        orientation: wp.pose.theta
-                    }));
-                    setWaypoints(newWaypoints);
-                } else {
-                    // Might be a map config without PGM, or unified config?
-                    // For NavCommands, we primarily want waypoints or map data.
-                    // If it's a unified config (from conversation 69b2...):
-                    if (parsed.waypoints || parsed.patrol_routes) {
-                        // Similar logic to MapEditor's unified loader could go here
-                        // For now, let's stick to the existing simple waypoint logic + map loading
-                        console.warn("Loaded YAML but it wasn't a map pair or simple waypoint list.");
-                    }
-                }
-            } catch (err) {
-                console.error(err);
-            }
-        }
-    };
 
     // 4. Send Navigation Command (Goal Pose)
     const sendNavGoal = () => {
@@ -265,117 +183,7 @@ export const NavCommandsPage: React.FC = () => {
         setNavStatus('Stopped (Manual)');
     };
 
-    const handleMapPublish = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
 
-        let yamlFile: File | null = null;
-        let pgmFile: File | null = null;
-
-        for (let i = 0; i < files.length; i++) {
-            const file = files[i];
-            if (file.name.endsWith('.yaml') || file.name.endsWith('.yml')) {
-                yamlFile = file;
-            } else if (file.name.endsWith('.pgm')) {
-                pgmFile = file;
-            }
-        }
-
-        if (!yamlFile || !pgmFile) {
-            alert("Please select both a .yaml and a .pgm file.");
-            return;
-        }
-
-        if (!connected) {
-            alert("Please connect to ROS Bridge first!");
-            return;
-        }
-
-        setIsUploading(true);
-
-        try {
-            // 1. Parse YAML
-            const yamlText = await yamlFile.text();
-            const parsed: any = yaml.load(yamlText);
-
-            // 2. Parse PGM to raw data
-            const pgmBuffer = await pgmFile.arrayBuffer();
-            const { width, height, dataUrl } = parsePGM(pgmBuffer);
-
-            // Create an image to draw to canvas to read pixels
-            const img = new Image();
-            img.src = dataUrl;
-            await new Promise((resolve) => { img.onload = resolve; });
-
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error("Canvas context failed");
-
-            // Flip Y for ROS map convention (if needed based on PGM)
-            // Standard PGM is top-left origin. ROS map is bottom-left.
-            ctx.scale(1, -1);
-            ctx.translate(0, -height);
-            ctx.drawImage(img, 0, 0);
-
-            const imgData = ctx.getImageData(0, 0, width, height);
-            const pixels = imgData.data; // RGBA
-
-            const gridData = new Int8Array(width * height);
-
-            const occ_thresh = parsed.occupied_thresh || 0.65;
-            const free_thresh = parsed.free_thresh || 0.196;
-            const negate = parsed.negate || 0;
-
-            for (let i = 0; i < width * height; i++) {
-                const r = pixels[i * 4];
-                const g = pixels[i * 4 + 1];
-                const b = pixels[i * 4 + 2];
-                const avg = (r + g + b) / 3.0;
-                const normalized = avg / 255.0; // 0.0 (black) to 1.0 (white)
-
-                // Map to ROS Occupancy
-                const occ = negate ? normalized : (1.0 - normalized);
-
-                if (occ > occ_thresh) {
-                    gridData[i] = 100;
-                } else if (occ < free_thresh) {
-                    gridData[i] = 0;
-                } else {
-                    gridData[i] = -1; // Unknown
-                }
-            }
-
-            const occupancyGrid = {
-                header: {
-                    frame_id: 'map',
-                    stamp: { sec: Math.floor(Date.now() / 1000), nanosec: (Date.now() % 1000) * 1000000 }
-                },
-                info: {
-                    map_load_time: { sec: 0, nanosec: 0 },
-                    resolution: parsed.resolution,
-                    width: width,
-                    height: height,
-                    origin: {
-                        position: { x: parsed.origin[0], y: parsed.origin[1], z: parsed.origin[2] || 0.0 },
-                        orientation: { x: 0, y: 0, z: 0, w: 1 }
-                    }
-                },
-                data: Array.from(gridData)
-            };
-
-            console.log(`Publishing OccupancyGrid to /map (${width}x${height})...`);
-            publish('/map', occupancyGrid, 'nav2_msgs/OccupancyGrid');
-            alert("Map published to /map directly!");
-
-        } catch (err: any) {
-            console.error("Publish failed:", err);
-            alert(`Error: ${err.message}`);
-        } finally {
-            setIsUploading(false);
-        }
-    };
 
     return (
         <div className="flex h-screen w-full bg-gray-900 text-white overflow-hidden">
@@ -396,14 +204,24 @@ export const NavCommandsPage: React.FC = () => {
                     )}
 
                     <div className="mb-3">
+                        <div className="flex gap-2 mb-2">
+                            <button
+                                onClick={fetchMapList}
+                                className="w-full bg-cyan-700 hover:bg-cyan-600 px-2 py-1 rounded text-white text-xs flex items-center justify-center gap-1"
+                                title="Scan Server Maps (API)"
+                            >
+                                🔄 Get Map List
+                            </button>
+                        </div>
+
                         <div className="flex gap-2">
                             <select
                                 className="flex-1 bg-gray-900 border border-gray-600 rounded text-sm p-1"
                                 value={selectedMapName}
                                 onChange={(e) => setSelectedMapName(e.target.value)}
-                                disabled={!mapManagerConnected}
+                                disabled={availableMaps.length === 0}
                             >
-                                <option value="">{mapManagerConnected ? "Select Map..." : "Connecting..."}</option>
+                                <option value="" disabled>Select Map...</option>
                                 {availableMaps.map(m => <option key={m} value={m}>{m}</option>)}
                             </select>
                             <button
@@ -416,32 +234,7 @@ export const NavCommandsPage: React.FC = () => {
                         </div>
                     </div>
 
-                    <label className="block mt-2">
-                        <span className="text-xs text-gray-400">Load File(s) (Local Preview):</span>
-                        <input
-                            type="file"
-                            multiple
-                            accept=".json,.yaml,.yml,.pgm"
-                            onChange={handleFileUpload}
-                            className="block w-full text-xs text-gray-400 mt-1 file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:bg-gray-600 file:text-white hover:file:bg-gray-500"
-                        />
-                    </label>
 
-                    <div className="mt-4 pt-4 border-t border-gray-600">
-                        <h2 className="text-sm font-semibold text-gray-300 mb-2">3. Direct Publish to Robot (/map)</h2>
-                        <label className="block mt-2">
-                            <span className="text-xs text-gray-400">Select Map Pair (.pgm + .yaml) to Publish:</span>
-                            <input
-                                type="file"
-                                multiple
-                                accept=".yaml,.yml,.pgm"
-                                onChange={handleMapPublish}
-                                disabled={isUploading}
-                                className="block w-full text-xs text-gray-400 mt-1 file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:bg-blue-700 file:text-white hover:file:bg-blue-600 disabled:opacity-50"
-                            />
-                        </label>
-                        {isUploading && <div className="text-xs text-blue-400 mt-1">Uploading and Syncing...</div>}
-                    </div>
                 </div>
 
                 {/* Command Section */}
