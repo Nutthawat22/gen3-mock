@@ -184,6 +184,37 @@ async function exportSiteConfig(dirHandle: any, annotations: EditorState['annota
     await writeFile(dirHandle, 'site_config.yaml', dumpConfig);
 }
 
+// Map Data Generation for API Export
+export async function generateMapData(state: EditorState, mapName: string) {
+    const metadata = state.annotations.mapMetadata;
+    const pgmFilename = `${mapName}.pgm`;
+
+    // 1. Generate PGM Blob
+    const pgmBlob = await generatePGMBlob(metadata.image, metadata.width, metadata.height);
+
+    // 2. Generate Map YAML (config for the PGM)
+    const mapYamlObj = {
+        image: pgmFilename,
+        resolution: metadata.resolution,
+        origin: metadata.origin,
+        negate: metadata.negate,
+        occupied_thresh: metadata.occupied_thresh,
+        free_thresh: metadata.free_thresh
+    };
+    const mapYaml = yaml.dump(mapYamlObj).replace(/'y':/g, 'y:');
+
+    // 3. Generate Site Config / Annotations
+    // We send the raw annotations state as 'json' for full restoration capability
+    const jsonContent = JSON.stringify(state.annotations);
+    
+    return {
+        mapName,
+        pgm: pgmBlob,
+        yaml: mapYaml,
+        json: jsonContent
+    };
+}
+
 // Convert Data URL to PGM Blob (P5 Binary)
 async function generatePGMBlob(dataUrl: string, width: number, height: number): Promise<Blob | null> {
     return new Promise((resolve) => {

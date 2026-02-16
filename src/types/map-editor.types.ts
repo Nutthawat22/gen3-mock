@@ -67,3 +67,15 @@ export interface EditorState {
   history: MapAnnotations[]; // for undo/redo
   historyIndex: number;
 }
+export interface OccupancyGrid {
+    info: {
+        resolution: number;
+        width: number;
+        height: number;
+        origin: {
+            position: { x: number; y: number; z: number };
+            orientation: { x: number; y: number; z: number; w: number };
+        };
+    };
+    data: number[] | Int8Array;
+}
