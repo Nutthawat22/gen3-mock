@@ -13,13 +13,20 @@ import { saveMapToDisk } from '../../shared/utils/exportUtils';
 
 import { useMapEditor } from '../../hooks/useMapEditor';
 import { useMapManager } from '../../hooks/useMapManager';
+import { parsePGM } from '../../utils/mapParsers';
 
 export const MapEditor: React.FC = () => {
     const { state, dispatch } = useMapEditorState();
-    // Get listMaps AND mapRoot from useMapManager
-    const { listMaps, mapRoot } = useMapManager({ rosbridgeUrl: 'ws://localhost:9090' });
+    const rosBridgeUrl = `ws://${window.location.hostname}:9090`; // MapEditor usually uses 9090 for standard bridge? Or 3000? 
+    // NavCommandsPage uses 3000 (BFF?). MapEditor used 9090 in the file I read.
+    // If they are moving to a docker setup with backend, maybe they want 3000?
+    // The user said "backend server in another container".
+    // I shall stick to keeping existing ports but making hostname dynamic.
+
+    // Get listMaps from useMapManager
+    const { listMaps } = useMapManager({ rosbridgeUrl: rosBridgeUrl });
     // Get loadMap from useMapEditor
-    const { loadMap } = useMapEditor('ws://localhost:9090');
+    const { loadMap } = useMapEditor(rosBridgeUrl);
 
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
     const [selectedMap, setSelectedMap] = useState<string>('');
@@ -46,9 +53,12 @@ export const MapEditor: React.FC = () => {
     const handleLoadFromServer = async () => {
         if (!selectedMap) return;
 
-        const result = await loadMap(selectedMap, mapRoot);
+        const result = await loadMap(selectedMap);
         if (result && result.dataUrl) {
             processMapLoad(result.dataUrl, result.metadata);
+            if (result.annotations) {
+                dispatch({ type: 'LOAD_ANNOTATIONS', payload: result.annotations });
+            }
         } else {
             alert('Failed to load map from server.');
         }
@@ -600,73 +610,4 @@ export const MapEditor: React.FC = () => {
     );
 };
 
-// ==========================================
-// PGM Parser Utility
-// ==========================================
-function parsePGM(buffer: ArrayBuffer) {
-    const view = new DataView(buffer);
-    let offset = 0;
 
-    function readWord(): string {
-        let word = '';
-        let charCode = 0;
-
-        while (offset < view.byteLength) {
-            charCode = view.getUint8(offset);
-            if (charCode > 32) break;
-            offset++;
-        }
-
-        while (offset < view.byteLength) {
-            charCode = view.getUint8(offset);
-            if (charCode <= 32) break;
-            word += String.fromCharCode(charCode);
-            offset++;
-        }
-
-        return word;
-    }
-
-    let magic = readWord();
-    if (magic !== 'P5') {
-        throw new Error('Unsupported PGM format ' + magic + '. Only P5 (binary) is supported.');
-    }
-
-    let widthStr = readWord();
-    while (widthStr.startsWith('#')) {
-        while (offset < view.byteLength && view.getUint8(offset) !== 10) offset++;
-        widthStr = readWord();
-    }
-    const width = parseInt(widthStr);
-    const height = parseInt(readWord());
-    parseInt(readWord());
-
-    if (offset < view.byteLength && view.getUint8(offset) <= 32) {
-        offset++;
-    }
-
-    const pixelCount = width * height;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error("No context");
-
-    const imgData = ctx.createImageData(width, height);
-
-    for (let i = 0; i < pixelCount; i++) {
-        if (offset >= view.byteLength) break;
-
-        const val = view.getUint8(offset++);
-
-        const outputIndex = i * 4;
-
-        imgData.data[outputIndex] = val;     // R
-        imgData.data[outputIndex + 1] = val;   // G
-        imgData.data[outputIndex + 2] = val;   // B
-        imgData.data[outputIndex + 3] = 255;   // Alpha
-    }
-
-    ctx.putImageData(imgData, 0, 0);
-    return { width, height, dataUrl: canvas.toDataURL() };
-}

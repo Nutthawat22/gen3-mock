@@ -1,4 +1,7 @@
 import { useRef, useCallback, useState, useEffect } from 'react';
+import { api } from '../services/api';
+import { parsePGM } from '../utils/mapParsers';
+import yaml from 'js-yaml';
 
 // ROS Constants for Occupancy Grid
 const OCCUPIED = 100;
@@ -181,84 +184,74 @@ export function useMapEditor(rosbridgeUrl: string) {
     }));
   }, []);
 
-  /**
-   * Helper: Convert ImageData to DataURL
-   */
-  const imageDataToDataUrl = (imageData: ImageData): string => {
-      const canvas = document.createElement('canvas');
-      canvas.width = imageData.width;
-      canvas.height = imageData.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return '';
-      ctx.putImageData(imageData, 0, 0);
-      return canvas.toDataURL();
-  };
+
 
   /**
    * Load a map from the server for editing
    * Returns the processed image data URL and metadata
    */
-  const loadMap = useCallback(async (mapName: string, rootPath: string): Promise<{ dataUrl: string, metadata: any } | null> => {
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
-        console.error("❌ Not connected to ROSBridge");
-        return null;
-    }
+  /**
+   * Load a map from the server for editing
+   * Returns the processed image data URL and metadata
+   */
+  const loadMap = useCallback(async (mapName: string): Promise<{ dataUrl: string, metadata: any, annotations?: any } | null> => {
 
-    if (!rootPath) {
-        console.error("❌ Root path not provided for loadMap");
-        return null;
-    }
+     try {
+         console.log(`📤 Loading map for editor: ${mapName}`);
+         const response = await api.maps.load(mapName);
 
-    return new Promise((resolve) => {
-        const serviceId = 'load_map_edit_' + Date.now();
-        const path = `${rootPath}/${mapName}.yaml`; 
-        
-        console.log(`📤 Loading map for editor: ${path}`);
+         if (response.success && response.data) {
+             const { yaml: yamlContent, pgm: pgmBase64, json: jsonContent } = response.data;
+             
+             if (!yamlContent || !pgmBase64) {
+                 console.error("Missing YAML or PGM data in response");
+                 return null;
+             }
 
-        const handleResponse = (event: MessageEvent) => {
-            const msg = JSON.parse(event.data);
-            if (msg.op === 'service_response' && msg.id === serviceId) {
-                 wsRef.current?.removeEventListener('message', handleResponse);
-                 if (msg.result === true || (msg.values && msg.values.result === 0)) {
-                     const mapMsg = msg.values.map;
-                     if (mapMsg) {
-                         const imageData = gridToImageData(mapMsg);
-                         if (imageData) {
-                             const dataUrl = imageDataToDataUrl(imageData);
-                             
-                             // Construct metadata
-                             const metadata = {
-                                 resolution: mapMsg.info.resolution,
-                                 origin: [mapMsg.info.origin.position.x, mapMsg.info.origin.position.y, 0], 
-                                 width: mapMsg.info.width,
-                                 height: mapMsg.info.height,
-                                 occupied_thresh: 0.65, // Defaults
-                                 free_thresh: 0.25,
-                                 negate: 0
-                             };
-                             resolve({ dataUrl, metadata });
-                         } else {
-                             resolve(null);
-                         }
-                     } else {
-                         resolve(null);
-                     }
-                 } else {
-                     console.error("Load failed", msg);
-                     resolve(null);
+             // Parse YAML
+             const parsedYaml: any = yaml.load(yamlContent);
+
+             // Parse PGM
+             const binaryString = atob(pgmBase64);
+             const len = binaryString.length;
+             const bytes = new Uint8Array(len);
+             for (let i = 0; i < len; i++) {
+                 bytes[i] = binaryString.charCodeAt(i);
+             }
+             const { width, height, dataUrl } = parsePGM(bytes.buffer);
+
+             // Construct metadata
+             const metadata = {
+                 image: dataUrl, // Add image dataUrl to metadata for completeness
+                 resolution: parsedYaml.resolution,
+                 origin: parsedYaml.origin,
+                 width: width,
+                 height: height,
+                 occupied_thresh: parsedYaml.occupied_thresh,
+                 free_thresh: parsedYaml.free_thresh,
+                 negate: parsedYaml.negate || 0
+             };
+
+             let annotations = null;
+             if (jsonContent) {
+                 try {
+                     annotations = JSON.parse(jsonContent);
+                 } catch (e) {
+                     console.error("Failed to parse annotations JSON", e);
                  }
-            }
-        };
+             }
 
-        wsRef.current?.addEventListener('message', handleResponse);
-        wsRef.current?.send(JSON.stringify({
-            op: 'call_service',
-            id: serviceId,
-            service: '/map_server/load_map',
-            args: { map_url: path }
-        }));
-    });
-  }, [gridToImageData]);
+             return { dataUrl, metadata, annotations };
+         } else {
+             console.error("Load failed", response);
+             return null;
+         }
+
+     } catch (e) {
+         console.error("Exception loading map:", e);
+         return null;
+     }
+  }, []);
 
   return {
     connected,

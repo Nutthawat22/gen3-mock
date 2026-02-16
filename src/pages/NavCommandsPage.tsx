@@ -6,13 +6,17 @@ import { MapCanvas } from '../components/editor/MapCanvas';
 import type { MapMetadata, Waypoint, MapAnnotations } from '../types/map-editor.types';
 import yaml from 'js-yaml';
 import { v4 as uuidv4 } from 'uuid';
+import { parsePGM } from '../utils/mapParsers';
 
 export const NavCommandsPage: React.FC = () => {
     // ROS & State
-    const { connected, subscribe, publish } = useROSBridge('ws://localhost:9090');
-    // Map Manager
-    const { listMaps, mapRoot, connected: mapManagerConnected } = useMapManager({ rosbridgeUrl: 'ws://localhost:9090' });
-    const { loadMap } = useMapEditor('ws://localhost:9090');
+    const { connected, subscribe } = useROSBridge('ws://localhost:3000');
+
+    // New API Handlers
+    const { maps: availableMaps, loadMap: apiLoadMap, isLoading } = useMapHandler();
+    const { sendGoal, stop, isSending } = useNavigationHandler();
+
+
 
     // Config Selection
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
@@ -20,6 +24,7 @@ export const NavCommandsPage: React.FC = () => {
     const [isLoading, setIsLoading] = useState(false);
 
     // Map Data
+    const [mapImage, setMapImage] = useState<string | null>(null);
     const [mapImage, setMapImage] = useState<string | null>(null);
     const [mapMetadata, setMapMetadata] = useState<MapMetadata | null>(null);
     const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
@@ -30,6 +35,7 @@ export const NavCommandsPage: React.FC = () => {
 
     // Command State
     const [selectedWaypointId, setSelectedWaypointId] = useState<string | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
 
     // 1. Fetch Map List when manager connects
     useEffect(() => {
@@ -71,12 +77,7 @@ export const NavCommandsPage: React.FC = () => {
         if (!selectedMapName) return;
         setIsLoading(true);
         try {
-            // Load Map Image & Metadata
-            const result = await loadMap(selectedMapName, mapRoot);
-            if (result && result.dataUrl) {
-                setMapImage(result.dataUrl);
-                setMapMetadata(result.metadata);
-            }
+            await apiLoadMap(selectedMapName);
         } catch (e) {
             console.error(e);
             alert("Failed to load map.");
@@ -85,46 +86,104 @@ export const NavCommandsPage: React.FC = () => {
         }
     };
 
-    const handleWaypointUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
 
-        const reader = new FileReader();
-        reader.onload = (ev) => {
+        let yamlFile: File | null = null;
+        let pgmFile: File | null = null;
+        let jsonFile: File | null = null;
+
+        // Categorize files
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            if (file.name.endsWith('.yaml') || file.name.endsWith('.yml')) {
+                yamlFile = file;
+            } else if (file.name.endsWith('.pgm')) {
+                pgmFile = file;
+            } else if (file.name.endsWith('.json')) {
+                jsonFile = file;
+            }
+        }
+
+        // 1. Handle JSON (Waypoints/Metadata from Editor)
+        if (jsonFile) {
+            const text = await jsonFile.text();
             try {
-                const content = ev.target?.result as string;
-
-                // Check extension or try parsing
-                if (file.name.endsWith('.yaml') || file.name.endsWith('.yml')) {
-                    const parsed = yaml.load(content) as any;
-                    if (parsed && Array.isArray(parsed.waypoints)) {
-                        const newWaypoints: Waypoint[] = parsed.waypoints.map((wp: any) => ({
-                            id: uuidv4(), // Generate ID as YAML doesn't have it
-                            name: wp.name,
-                            type: wp.type || 'standard',
-                            position: { x: wp.pose.x, y: wp.pose.y },
-                            orientation: wp.pose.theta
-                        }));
-                        setWaypoints(newWaypoints);
-                    } else {
-                        alert("Invalid YAML format: Missing 'waypoints' array");
-                    }
-                } else {
-                    // Fallback to JSON (Standard Editor Save)
-                    const data = JSON.parse(content) as MapAnnotations;
-                    if (data.waypoints) {
-                        setWaypoints(data.waypoints);
-                        if (data.mapMetadata && !mapMetadata) {
-                            setMapMetadata(data.mapMetadata);
-                        }
+                const data = JSON.parse(text) as MapAnnotations;
+                if (data.waypoints) {
+                    setWaypoints(data.waypoints);
+                }
+                if (data.mapMetadata) {
+                    setMapMetadata(data.mapMetadata);
+                    // If JSON contains image data (full save), load it
+                    if (data.mapMetadata.image) {
+                        setMapImage(data.mapMetadata.image);
                     }
                 }
             } catch (err) {
                 console.error(err);
-                alert("Failed to parse waypoint file");
+                alert("Failed to parse JSON file");
             }
-        };
-        reader.readAsText(file);
+        }
+
+        // 2. Handle PGM + YAML (Map Image + Metadata)
+        if (yamlFile && pgmFile) {
+            try {
+                const yamlText = await yamlFile.text();
+                const parsed: any = yaml.load(yamlText);
+                const pgmBuffer = await pgmFile.arrayBuffer();
+                const { width, height, dataUrl } = parsePGM(pgmBuffer);
+
+                const metadata: MapMetadata = {
+                    image: dataUrl,
+                    resolution: parsed.resolution,
+                    origin: parsed.origin,
+                    occupied_thresh: parsed.occupied_thresh,
+                    free_thresh: parsed.free_thresh,
+                    negate: parsed.negate,
+                    width: width,
+                    height: height
+                };
+
+                setMapImage(dataUrl);
+                setMapMetadata(metadata);
+            } catch (err) {
+                console.error("Error loading map:", err);
+                alert("Failed to load map files (PGM+YAML).");
+            }
+        }
+
+        // 3. Handle Standalone YAML (Waypoints only, legacy/simple format)
+        if (yamlFile && !pgmFile && !jsonFile) {
+            try {
+                const content = await yamlFile.text();
+                const parsed = yaml.load(content) as any;
+
+                // If it looks like a simple waypoint list
+                if (parsed && Array.isArray(parsed.waypoints)) {
+                    const newWaypoints: Waypoint[] = parsed.waypoints.map((wp: any) => ({
+                        id: uuidv4(),
+                        name: wp.name,
+                        type: wp.type || 'standard',
+                        position: { x: wp.pose.x, y: wp.pose.y },
+                        orientation: wp.pose.theta
+                    }));
+                    setWaypoints(newWaypoints);
+                } else {
+                    // Might be a map config without PGM, or unified config?
+                    // For NavCommands, we primarily want waypoints or map data.
+                    // If it's a unified config (from conversation 69b2...):
+                    if (parsed.waypoints || parsed.patrol_routes) {
+                        // Similar logic to MapEditor's unified loader could go here
+                        // For now, let's stick to the existing simple waypoint logic + map loading
+                        console.warn("Loaded YAML but it wasn't a map pair or simple waypoint list.");
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
     };
 
     // 4. Send Navigation Command (Goal Pose)
@@ -153,7 +212,7 @@ export const NavCommandsPage: React.FC = () => {
         setNavStatus(`Navigating to ${target.name}...`);
 
         // geometry_msgs/PoseStamped
-        const msg = {
+        const goal: GoalPose = {
             header: {
                 frame_id: 'map',
                 stamp: { sec: Math.floor(Date.now() / 1000), nanosec: 0 }
@@ -183,6 +242,118 @@ export const NavCommandsPage: React.FC = () => {
 
         publish('/cmd_vel', msg, 'geometry_msgs/Twist');
         setNavStatus('Stopped (Manual)');
+    };
+
+    const handleMapPublish = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+
+        let yamlFile: File | null = null;
+        let pgmFile: File | null = null;
+
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            if (file.name.endsWith('.yaml') || file.name.endsWith('.yml')) {
+                yamlFile = file;
+            } else if (file.name.endsWith('.pgm')) {
+                pgmFile = file;
+            }
+        }
+
+        if (!yamlFile || !pgmFile) {
+            alert("Please select both a .yaml and a .pgm file.");
+            return;
+        }
+
+        if (!connected) {
+            alert("Please connect to ROS Bridge first!");
+            return;
+        }
+
+        setIsUploading(true);
+
+        try {
+            // 1. Parse YAML
+            const yamlText = await yamlFile.text();
+            const parsed: any = yaml.load(yamlText);
+
+            // 2. Parse PGM to raw data
+            const pgmBuffer = await pgmFile.arrayBuffer();
+            const { width, height, dataUrl } = parsePGM(pgmBuffer);
+
+            // Create an image to draw to canvas to read pixels
+            const img = new Image();
+            img.src = dataUrl;
+            await new Promise((resolve) => { img.onload = resolve; });
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error("Canvas context failed");
+
+            // Flip Y for ROS map convention (if needed based on PGM)
+            // Standard PGM is top-left origin. ROS map is bottom-left.
+            ctx.scale(1, -1);
+            ctx.translate(0, -height);
+            ctx.drawImage(img, 0, 0);
+
+            const imgData = ctx.getImageData(0, 0, width, height);
+            const pixels = imgData.data; // RGBA
+
+            const gridData = new Int8Array(width * height);
+
+            const occ_thresh = parsed.occupied_thresh || 0.65;
+            const free_thresh = parsed.free_thresh || 0.196;
+            const negate = parsed.negate || 0;
+
+            for (let i = 0; i < width * height; i++) {
+                const r = pixels[i * 4];
+                const g = pixels[i * 4 + 1];
+                const b = pixels[i * 4 + 2];
+                const avg = (r + g + b) / 3.0;
+                const normalized = avg / 255.0; // 0.0 (black) to 1.0 (white)
+
+                // Map to ROS Occupancy
+                const occ = negate ? normalized : (1.0 - normalized);
+
+                if (occ > occ_thresh) {
+                    gridData[i] = 100;
+                } else if (occ < free_thresh) {
+                    gridData[i] = 0;
+                } else {
+                    gridData[i] = -1; // Unknown
+                }
+            }
+
+            const occupancyGrid = {
+                header: {
+                    frame_id: 'map',
+                    stamp: { sec: Math.floor(Date.now() / 1000), nanosec: (Date.now() % 1000) * 1000000 }
+                },
+                info: {
+                    map_load_time: { sec: 0, nanosec: 0 },
+                    resolution: parsed.resolution,
+                    width: width,
+                    height: height,
+                    origin: {
+                        position: { x: parsed.origin[0], y: parsed.origin[1], z: parsed.origin[2] || 0.0 },
+                        orientation: { x: 0, y: 0, z: 0, w: 1 }
+                    }
+                },
+                data: Array.from(gridData)
+            };
+
+            console.log(`Publishing OccupancyGrid to /map (${width}x${height})...`);
+            publish('/map', occupancyGrid, 'nav2_msgs/OccupancyGrid');
+            alert("Map published to /map directly!");
+
+        } catch (err: any) {
+            console.error("Publish failed:", err);
+            alert(`Error: ${err.message}`);
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     return (
@@ -225,14 +396,31 @@ export const NavCommandsPage: React.FC = () => {
                     </div>
 
                     <label className="block mt-2">
-                        <span className="text-xs text-gray-400">Waypoints (JSON / YAML):</span>
+                        <span className="text-xs text-gray-400">Load File(s) (Local Preview):</span>
                         <input
                             type="file"
-                            accept=".json,.yaml,.yml"
-                            onChange={handleWaypointUpload}
+                            multiple
+                            accept=".json,.yaml,.yml,.pgm"
+                            onChange={handleFileUpload}
                             className="block w-full text-xs text-gray-400 mt-1 file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:bg-gray-600 file:text-white hover:file:bg-gray-500"
                         />
                     </label>
+
+                    <div className="mt-4 pt-4 border-t border-gray-600">
+                        <h2 className="text-sm font-semibold text-gray-300 mb-2">3. Direct Publish to Robot (/map)</h2>
+                        <label className="block mt-2">
+                            <span className="text-xs text-gray-400">Select Map Pair (.pgm + .yaml) to Publish:</span>
+                            <input
+                                type="file"
+                                multiple
+                                accept=".yaml,.yml,.pgm"
+                                onChange={handleMapPublish}
+                                disabled={isUploading}
+                                className="block w-full text-xs text-gray-400 mt-1 file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:bg-blue-700 file:text-white hover:file:bg-blue-600 disabled:opacity-50"
+                            />
+                        </label>
+                        {isUploading && <div className="text-xs text-blue-400 mt-1">Uploading and Syncing...</div>}
+                    </div>
                 </div>
 
                 {/* Command Section */}
@@ -268,7 +456,7 @@ export const NavCommandsPage: React.FC = () => {
                         <div className="mb-4">
                             <div className="text-xs text-gray-400 mb-1">Status</div>
                             <div className="flex items-center gap-2">
-                                <span className={`w-2 h-2 rounded-full ${connected ? 'bg-green-500' : 'bg-red-500'}`} />
+                                <span className={`w - 2 h - 2 rounded - full ${connected ? 'bg-green-500' : 'bg-red-500'} `} />
                                 <span className="font-mono text-sm truncate">{navStatus}</span>
                             </div>
                         </div>
@@ -293,7 +481,7 @@ export const NavCommandsPage: React.FC = () => {
             </aside>
 
             {/* Right Map Canvas */}
-            <main className="flex-1 bg-black relative">
+            < main className="flex-1 bg-black relative" >
                 {mapImage && mapMetadata ? (
                     <MapCanvas
                         image={mapImage}
@@ -322,7 +510,7 @@ export const NavCommandsPage: React.FC = () => {
                         <p>Load a map config to start</p>
                     </div>
                 )}
-            </main>
-        </div>
+            </main >
+        </div >
     );
 };

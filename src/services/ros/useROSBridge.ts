@@ -201,5 +201,52 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
       }));
   }, []);
 
-  return { connected, error, channels, subscribe, publish, advertise };
+  const callService = useCallback((service: string, type: string, args: any) => {
+      return new Promise((resolve, reject) => {
+          if (!ws.current || ws.current.readyState !== WebSocket.OPEN) {
+              reject(new Error("ROS Bridge not connected"));
+              return;
+          }
+
+          const id = `service_call_${Math.random().toString(36).substr(2, 9)}`;
+          
+          const handleResponse = (event: MessageEvent) => {
+              try {
+                  const data: ROSBridgeMessage = JSON.parse(event.data as string);
+                  if (data.op === 'service_response' && data.id === id) {
+                       ws.current?.removeEventListener('message', handleResponse);
+                       if (data.result) {
+                           resolve(data.values);
+                       } else {
+                           // Sometimes result is false but values has info, or true/false indicates success/fail
+                           // For service_response, 'result' usually means success of the *call*, not necessarily the logic.
+                           // Actually rosbridge v2 protocol:
+                           // op: service_response, id: <id>, service: <service>, values: <return values>, result: <boolean user result>
+                           resolve(data.values); 
+                       }
+                  }
+              } catch (e) {
+                  // ignore other messages
+              }
+          };
+
+          ws.current.addEventListener('message', handleResponse);
+
+          ws.current.send(JSON.stringify({
+              op: 'call_service',
+              id: id,
+              service: service,
+              type: type,
+              args: args
+          }));
+          
+          // Timeout
+          setTimeout(() => {
+              ws.current?.removeEventListener('message', handleResponse);
+              reject(new Error("Service call timed out"));
+          }, 5000);
+      });
+  }, []);
+
+  return { connected, error, subscribe, publish, advertise, callService };
 }

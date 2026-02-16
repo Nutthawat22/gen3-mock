@@ -14,14 +14,14 @@ export const api = {
             });
             return response.json();
         },
-        save: async (mapName: string) => {
+        save: async (mapName: string, data?: { yaml?: string, pgm?: string, json?: any }) => {
             const response = await fetch(`${API_BASE_URL}/maps/save`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mapName })
+                body: JSON.stringify({ mapName, ...data })
             });
             return response.json();
-        }
+        },
     },
     robot: {
         goal: async (pose: any) => {
