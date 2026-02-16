@@ -1,22 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useROSBridge } from '../services/ros/useROSBridge';
 import { useMapManager } from '../hooks/useMapManager';
-import { useMapEditor } from '../hooks/useMapEditor';
 import { MapCanvas } from '../components/editor/MapCanvas';
 import type { MapMetadata, Waypoint, MapAnnotations } from '../types/map-editor.types';
 import yaml from 'js-yaml';
 import { v4 as uuidv4 } from 'uuid';
-import { parsePGM } from '../utils/mapParsers';
+import { parsePGM, occupancyGridToDataURL } from '../utils/mapParsers';
+// import { api } from '../services/api'; // Removed API usage for map loading
+import type { GoalPose } from '@/api/model/RobotInterfaces';
 
 export const NavCommandsPage: React.FC = () => {
     // ROS & State
-    const { connected, subscribe } = useROSBridge('ws://localhost:3000');
-
-    // New API Handlers
-    const { maps: availableMaps, loadMap: apiLoadMap, isLoading } = useMapHandler();
-    const { sendGoal, stop, isSending } = useNavigationHandler();
-
-
+    const { connected, subscribe, publish } = useROSBridge('ws://localhost:9090'); // Changed to 9090 as likely default
+    const { listMaps, loadStaticMap, loading: mapLoading, connected: mapManagerConnected } = useMapManager({ rosbridgeUrl: 'ws://localhost:9090' });
 
     // Config Selection
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
@@ -24,7 +20,6 @@ export const NavCommandsPage: React.FC = () => {
     const [isLoading, setIsLoading] = useState(false);
 
     // Map Data
-    const [mapImage, setMapImage] = useState<string | null>(null);
     const [mapImage, setMapImage] = useState<string | null>(null);
     const [mapMetadata, setMapMetadata] = useState<MapMetadata | null>(null);
     const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
@@ -44,7 +39,7 @@ export const NavCommandsPage: React.FC = () => {
         }
     }, [mapManagerConnected, listMaps]);
 
-    // 2. Robot Odometry Subscription
+    // 2. Robot Odometry & Map Subscription
     useEffect(() => {
         if (!connected) return;
 
@@ -55,7 +50,7 @@ export const NavCommandsPage: React.FC = () => {
             return Math.atan2(siny_cosp, cosy_cosp);
         };
 
-        const sub = subscribe('/odom', (msg: any) => {
+        const subOdom = subscribe('/odom', (msg: any) => {
             if (msg?.pose?.pose) {
                 const pos = msg.pose.pose.position;
                 const orient = msg.pose.pose.orientation;
@@ -67,17 +62,49 @@ export const NavCommandsPage: React.FC = () => {
             }
         });
 
+        // Subscribe to /map directly from ROS
+        const subMap = subscribe('/map', (msg: any) => {
+            console.log("Received map update from ROS");
+            const result = occupancyGridToDataURL(msg);
+            if (result) {
+                setMapImage(result.dataUrl);
+                setMapMetadata({
+                    image: result.dataUrl,
+                    resolution: msg.info.resolution,
+                    origin: [
+                        msg.info.origin.position.x,
+                        msg.info.origin.position.y,
+                        0 // Yaw is usually ignored for origin in 2D map metadata for this viewer
+                    ],
+                    width: result.width,
+                    height: result.height,
+                    occupied_thresh: 0.65, // Standard defaults
+                    free_thresh: 0.196,
+                    negate: 0
+                });
+            }
+        });
+
         return () => {
-            if (sub) sub();
+            if (subOdom) subOdom();
+            if (subMap) subMap();
         };
     }, [connected, subscribe]);
 
-    // 3. Load Map & Config
+    // 3. Load Map & Config (Using Map Manager - Direct ROS Service)
     const handleLoadConfig = async () => {
         if (!selectedMapName) return;
         setIsLoading(true);
         try {
-            await apiLoadMap(selectedMapName);
+            // 1. Tell ROS to load the static map (this triggers /map update)
+            await loadStaticMap(selectedMapName);
+
+            // We no longer fetch from API. We rely on the /map subscription above.
+            // Note: Waypoints are not loaded because they were in a JSON file on server.
+            // If we need waypoints, we might need to load them via a different mechanism
+            // or accept they are empty for now.
+            setWaypoints([]);
+
         } catch (e) {
             console.error(e);
             alert("Failed to load map.");
@@ -213,23 +240,17 @@ export const NavCommandsPage: React.FC = () => {
 
         // geometry_msgs/PoseStamped
         const goal: GoalPose = {
-            header: {
-                frame_id: 'map',
-                stamp: { sec: Math.floor(Date.now() / 1000), nanosec: 0 }
-            },
-            pose: {
-                position: { x: target.position.x, y: target.position.y, z: 0.0 },
-                orientation: {
-                    x: 0.0,
-                    y: 0.0,
-                    z: Math.sin(target.orientation / 2),
-                    w: Math.cos(target.orientation / 2)
-                }
-            }
+            pos_x: target.position.x,
+            pos_y: target.position.y,
+            pos_z: 0.0,
+            ori_x: 0.0,
+            ori_y: 0.0,
+            ori_z: Math.sin(target.orientation / 2),
+            ori_w: Math.cos(target.orientation / 2)
         };
 
-        console.log("[NavCommands] Publishing to /goal_pose:", JSON.stringify(msg, null, 2));
-        publish('/goal_pose', msg, 'geometry_msgs/PoseStamped');
+        console.log("[NavCommands] Publishing to /goal_pose:", JSON.stringify(goal, null, 2));
+        publish('/goal_pose', goal, 'geometry_msgs/PoseStamped');
         console.log("[NavCommands] Publish executed.");
     };
 
@@ -387,10 +408,10 @@ export const NavCommandsPage: React.FC = () => {
                             </select>
                             <button
                                 onClick={handleLoadConfig}
-                                disabled={!selectedMapName || isLoading || !connected}
+                                disabled={!selectedMapName || isLoading || mapLoading || !connected}
                                 className="bg-blue-600 hover:bg-blue-500 px-3 py-1 rounded text-sm disabled:opacity-50"
                             >
-                                {isLoading ? '...' : 'Load'}
+                                {isLoading || mapLoading ? 'Loading...' : 'Load'}
                             </button>
                         </div>
                     </div>

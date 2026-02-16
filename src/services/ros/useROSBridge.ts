@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 
-interface Channel {
+export interface Channel {
   id: number;
   topic: string;
   type: string;
@@ -248,5 +248,5 @@ export function useROSBridge(url: string, reconnectDelay = 3000) {
       });
   }, []);
 
-  return { connected, error, subscribe, publish, advertise, callService };
+  return { connected, error, channels, subscribe, publish, advertise, callService };
 }

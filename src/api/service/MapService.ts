@@ -1,4 +1,4 @@
-import type { ApiResponse } from '../model/CommonInterfaces';
+import type { ApiResponse } from "../model/CommonInterfaces";
 
 const API_Base_URL = `http://${window.location.hostname}:8000`;
 
