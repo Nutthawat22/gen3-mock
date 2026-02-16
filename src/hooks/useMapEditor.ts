@@ -1,5 +1,5 @@
 import { useRef, useCallback, useState, useEffect } from 'react';
-import { api } from '../services/api';
+import { MapService } from '../api/service/MapService';
 import { parsePGM } from '../utils/mapParsers';
 import yaml from 'js-yaml';
 
@@ -198,10 +198,10 @@ export function useMapEditor(rosbridgeUrl: string) {
 
      try {
          console.log(`📤 Loading map for editor: ${mapName}`);
-         const response = await api.maps.load(mapName);
+         const data = await MapService.getMap(mapName);
 
-         if (response.success && response.data) {
-             const { yaml: yamlContent, pgm: pgmBase64, json: jsonContent } = response.data;
+         if (data) {
+             const { yaml_data: yamlContent, pgm_data: pgmBase64 } = data;
              
              if (!yamlContent || !pgmBase64) {
                  console.error("Missing YAML or PGM data in response");
@@ -212,7 +212,19 @@ export function useMapEditor(rosbridgeUrl: string) {
              const parsedYaml: any = yaml.load(yamlContent);
 
              // Parse PGM
-             const binaryString = atob(pgmBase64);
+             // Assumption: pgm_data is base64 encoded. If raw string, we might need different handling.
+             // Given typical JSON response, Base64 is expected for binary.
+             let binaryString;
+             try {
+                binaryString = atob(pgmBase64);
+             } catch (e) {
+                // Fallback if not base64? Or just fail. 
+                // If the server sends raw bytes in JSON string, it's charset dependent.
+                // Assuming Base64 as per standard practice.
+                console.error("Failed to decode PGM data (expecting Base64)", e);
+                return null;
+             }
+             
              const len = binaryString.length;
              const bytes = new Uint8Array(len);
              for (let i = 0; i < len; i++) {
@@ -232,18 +244,14 @@ export function useMapEditor(rosbridgeUrl: string) {
                  negate: parsedYaml.negate || 0
              };
 
+             // Optional: Handle annotations if they were part of the response
+             // Current payload doesn't explicitly show 'json' or 'annotations'
+             // So annotations remains null unless we add it to the interface later.
              let annotations = null;
-             if (jsonContent) {
-                 try {
-                     annotations = JSON.parse(jsonContent);
-                 } catch (e) {
-                     console.error("Failed to parse annotations JSON", e);
-                 }
-             }
 
              return { dataUrl, metadata, annotations };
          } else {
-             console.error("Load failed", response);
+             console.error("Load failed, no data");
              return null;
          }
 

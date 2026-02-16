@@ -385,7 +385,7 @@ export const MapEditor: React.FC = () => {
                     <button
                         onClick={async () => {
                             try {
-                                const maps = await MapService.getMaps();
+                                const maps = await MapService.getMapList();
                                 setAvailableMaps(maps);
                                 if (maps.length > 0) setSelectedMap(maps[0]);
                             } catch (e) {
