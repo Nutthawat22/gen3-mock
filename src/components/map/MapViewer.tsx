@@ -45,6 +45,121 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
 
     const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
+    // State for internal map/odom data from new WS endpoints
+    const [internalMapData, setInternalMapData] = useState<OccupancyGrid | null>(null);
+    const [internalRobotPose, setInternalRobotPose] = useState<{ x: number; y: number; yaw: number } | null>(null);
+
+    // Determines effective map/robot data (Prop overrides internal? Or Vice Versa? Usually internal if connected)
+    const effectiveMapData = internalMapData || mapData;
+    const effectiveRobotPose = internalRobotPose || robotPose;
+
+    // Use specific IP for the new backend
+    const WS_BASE_URL = 'ws://192.168.133.199:9090';
+
+    // WebSocket for Map Updates (/ws/map)
+    useEffect(() => {
+        let ws: WebSocket | null = null;
+        let reconnectTimeout: any;
+
+        const connect = () => {
+            ws = new WebSocket(`${WS_BASE_URL}/ws/map`);
+
+            ws.onopen = () => {
+                console.log('✅ Connected to /ws/map');
+            };
+
+            ws.onmessage = async (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    // Expected format:
+                    // { header: {...}, info: { resolution, width, height, origin: {...} }, data: "base64..." }
+
+                    if (msg.info && msg.data) {
+                        // Decode Base64 data to Int8Array
+                        const binaryString = atob(msg.data);
+                        const len = binaryString.length;
+                        const bytes = new Int8Array(len);
+                        for (let i = 0; i < len; i++) {
+                            bytes[i] = binaryString.charCodeAt(i);
+                        }
+
+                        const newMapData: OccupancyGrid = {
+                            info: msg.info,
+                            data: bytes
+                        };
+                        setInternalMapData(newMapData);
+                    }
+                } catch (e) {
+                    console.error("Error parsing /ws/map message:", e);
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('🔌 Disconnected from /ws/map, reconnecting...');
+                reconnectTimeout = setTimeout(connect, 3000);
+            };
+
+            ws.onerror = (e) => {
+                console.error("❌ Error on /ws/map:", e);
+                ws?.close();
+            };
+        };
+
+        connect();
+
+        return () => {
+            if (ws) ws.close();
+            clearTimeout(reconnectTimeout);
+        };
+    }, []);
+
+    // WebSocket for Odom Updates (/ws/odom)
+    useEffect(() => {
+        let ws: WebSocket | null = null;
+        let reconnectTimeout: any;
+
+        const connect = () => {
+            ws = new WebSocket(`${WS_BASE_URL}/ws/odom`);
+
+            ws.onopen = () => {
+                console.log('✅ Connected to /ws/odom');
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    // Expected format: { x: 1, y: 2, yaw: 0, lin_x: 0, ang_z: 0 }
+                    if (typeof msg.x === 'number' && typeof msg.y === 'number' && typeof msg.yaw === 'number') {
+                        setInternalRobotPose({
+                            x: msg.x,
+                            y: msg.y,
+                            yaw: msg.yaw
+                        });
+                    }
+                } catch (e) {
+                    console.error("Error parsing /ws/odom message:", e);
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('🔌 Disconnected from /ws/odom, reconnecting...');
+                reconnectTimeout = setTimeout(connect, 3000);
+            };
+            ws.onerror = (e) => {
+                console.error("❌ Error on /ws/odom:", e);
+                ws?.close();
+            };
+        };
+
+        connect();
+
+        return () => {
+            if (ws) ws.close();
+            clearTimeout(reconnectTimeout);
+        };
+    }, []);
+
+    // Existing ROSBridge connection for Joystick /cmd_vel (Keeping as is for now)
     useEffect(() => {
         const ws = new WebSocket(rosbridgeUrl);
         wsRef.current = ws;
@@ -72,7 +187,6 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
         };
 
         return () => {
-            // ... cleanup
             if (ws.readyState === WebSocket.OPEN) {
                 // Close connection
             }
@@ -113,12 +227,12 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
         };
     }, [joystickDragging, rosbridgeConnected]);
 
-    // 1. Generate Static Map Image (Only repeats when mapData changes)
+    // 1. Generate Static Map Image (Only repeats when simplified mapData changes)
     useEffect(() => {
-        if (!mapData) return;
+        if (!effectiveMapData) return;
 
         console.time('MapGen');
-        const { width, height } = mapData.info;
+        const { width, height } = effectiveMapData.info;
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = width;
         tempCanvas.height = height;
@@ -128,7 +242,7 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
         const imageData = ctx.createImageData(width, height);
         // Use Uint32Array for 32-bit write access (ABGR order usually)
         const buf = new Uint32Array(imageData.data.buffer);
-        const data = mapData.data;
+        const data = effectiveMapData.data;
         const len = data.length;
 
         // Pre-calc colors (ABGR meaning: 0xAABBGGRR)
@@ -157,18 +271,18 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
         setUpdateCount(c => c + 1); // Trigger render
         console.timeEnd('MapGen');
         console.log(`🗺️ Map updated: ${width}x${height}`);
-    }, [mapData]);
+    }, [effectiveMapData]);
 
     // 2. Main Render Loop: Composes Map + Robot (Updates on Pose, Zoom, or Map change)
     useEffect(() => {
-        if (!mapData || !canvasRef.current || !containerRef.current || !mapCanvasRef.current) return;
+        if (!effectiveMapData || !canvasRef.current || !containerRef.current || !mapCanvasRef.current) return;
 
         const canvas = canvasRef.current;
         const container = containerRef.current;
         const ctx = canvas.getContext('2d', { alpha: false }); // Optimize for no transparency
         if (!ctx) return;
 
-        const { width, height, resolution, origin } = mapData.info;
+        const { width, height, resolution, origin } = effectiveMapData.info;
 
         let renderScale = scale;
         if (autoFit) {
@@ -188,8 +302,6 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
             canvas.height = targetHeight;
         }
 
-        let animationFrameId: number;
-
         const render = () => {
             // 1. Draw cached map (Background)
             ctx.imageSmoothingEnabled = false;
@@ -200,9 +312,9 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
             ctx.restore();
 
             // 2. Draw robot (Foreground)
-            if (robotPose) {
-                const robotX = (robotPose.x - origin.position.x) / resolution * renderScale;
-                const robotY = canvas.height - ((robotPose.y - origin.position.y) / resolution * renderScale);
+            if (effectiveRobotPose) {
+                const robotX = (effectiveRobotPose.x - origin.position.x) / resolution * renderScale;
+                const robotY = canvas.height - ((effectiveRobotPose.y - origin.position.y) / resolution * renderScale);
 
                 const robotRadius = (0.2 / resolution) * renderScale;
                 const directionLength = (0.4 / resolution) * renderScale;
@@ -212,8 +324,8 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
                 ctx.arc(robotX, robotY, robotRadius, 0, 2 * Math.PI);
                 ctx.fill();
 
-                const endX = robotX + Math.cos(robotPose.yaw) * directionLength;
-                const endY = robotY - Math.sin(robotPose.yaw) * directionLength;
+                const endX = robotX + Math.cos(effectiveRobotPose.yaw) * directionLength;
+                const endY = robotY - Math.sin(effectiveRobotPose.yaw) * directionLength;
 
                 ctx.strokeStyle = '#00ff00';
                 ctx.lineWidth = Math.max(2, robotRadius / 3);
@@ -224,13 +336,13 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
             }
         };
 
-        animationFrameId = requestAnimationFrame(render);
+        const animationFrameId = requestAnimationFrame(render);
 
         return () => {
             cancelAnimationFrame(animationFrameId);
         };
 
-    }, [mapData, robotPose, scale, autoFit, updateCount]);
+    }, [effectiveMapData, effectiveRobotPose, scale, autoFit, updateCount]);
 
     // Joystick handlers
     const updateJoystick = (clientX: number, clientY: number) => {
@@ -338,15 +450,15 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
 
             {renderError && <div style={errorStyle}>⚠️ {renderError}</div>}
 
-            {mapData ? (
+            {effectiveMapData ? (
                 <>
                     <div ref={containerRef} style={mapContainerStyle}>
                         <canvas ref={canvasRef} style={canvasStyle} />
                     </div>
 
                     <div style={infoStyle}>
-                        Resolution: {mapData.info.resolution.toFixed(3)}m/cell |
-                        Size: {mapData.info.width}×{mapData.info.height}
+                        Resolution: {effectiveMapData.info.resolution.toFixed(3)}m/cell |
+                        Size: {effectiveMapData.info.width}×{effectiveMapData.info.height}
                     </div>
 
                     {/* Joystick at bottom of panel */}
