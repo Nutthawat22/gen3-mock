@@ -4,6 +4,15 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      '/ros': {
+        target: 'ws://localhost:9090',
+        ws: true,
+        rewrite: (path) => path.replace(/^\/ros/, '')
+      }
+    }
+  },
   resolve: {
     alias: {
       '@': '/src',

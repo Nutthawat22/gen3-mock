@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import yaml from 'js-yaml';
+import { MapService } from '../../api/service/MapService';
 import { v4 as uuidv4 } from 'uuid';
 import Konva from 'konva';
 import { MapCanvas } from './MapCanvas';
@@ -24,7 +25,8 @@ export const MapEditor: React.FC = () => {
     // I shall stick to keeping existing ports but making hostname dynamic.
 
     // Get listMaps from useMapManager
-    const { listMaps } = useMapManager({ rosbridgeUrl: rosBridgeUrl });
+    // Get useMapManager (we might still need it for other things, or removing if unused)
+    const { } = useMapManager({ rosbridgeUrl: rosBridgeUrl });
     // Get loadMap from useMapEditor
     const { loadMap } = useMapEditor(rosBridgeUrl);
 
@@ -382,14 +384,19 @@ export const MapEditor: React.FC = () => {
                 <div className="flex items-center gap-2 border-r border-gray-600 pr-4">
                     <button
                         onClick={async () => {
-                            const maps = await listMaps();
-                            setAvailableMaps(maps);
-                            if (maps.length > 0) setSelectedMap(maps[0]);
+                            try {
+                                const maps = await MapService.getMaps();
+                                setAvailableMaps(maps);
+                                if (maps.length > 0) setSelectedMap(maps[0]);
+                            } catch (e) {
+                                console.error("Failed to list maps via MapService:", e);
+                                alert("Failed to fetch map list from server.");
+                            }
                         }}
                         className="text-xs bg-cyan-700 hover:bg-cyan-600 px-2 py-1 rounded text-white flex items-center gap-1"
-                        title="Scan ROS Map Directory"
+                        title="Scan Server Maps (API)"
                     >
-                        🔄 Scan Maps
+                        🔄 Get Map List
                     </button>
 
                     {availableMaps.length > 0 && (
