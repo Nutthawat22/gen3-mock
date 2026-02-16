@@ -9,7 +9,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { useMapEditorState } from '../../contexts/MapEditorContext';
 import type { MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
 import { pixelToWorld } from '../../utils/mapTransforms';
-import { saveMapToDisk } from '../../shared/utils/exportUtils';
+// import { saveMapToDisk } from '../../shared/utils/exportUtils';
 
 
 import { useMapEditor } from '../../hooks/useMapEditor';
@@ -429,7 +429,31 @@ export const MapEditor: React.FC = () => {
                             className="text-xs bg-gray-700 text-white rounded border border-gray-600 px-2 py-1 w-32"
                         />
                         <button
-                            onClick={() => saveMapToDisk(state, mapName)}
+                            onClick={async () => {
+                                if (!mapName) {
+                                    alert("Please enter a map name.");
+                                    return;
+                                }
+                                try {
+                                    const { generateMapData } = await import('../../shared/utils/exportUtils');
+                                    const mapData = await generateMapData(state, mapName);
+
+                                    if (mapData.pgm) {
+                                        await MapService.saveMap(
+                                            mapData.mapName,
+                                            mapData.yaml,
+                                            mapData.pgm,
+                                            mapData.json
+                                        );
+                                        alert("Map saved to server successfully!");
+                                    } else {
+                                        alert("Error generating map data (PGM missing).");
+                                    }
+                                } catch (e) {
+                                    console.error("Failed to save map:", e);
+                                    alert("Failed to save map to server.");
+                                }
+                            }}
                             className="text-xs bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded text-white font-medium flex items-center gap-1"
                             title="Save Map & Config"
                         >
