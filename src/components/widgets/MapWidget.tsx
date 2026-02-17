@@ -7,13 +7,12 @@ interface MapWidgetProps {
     rosbridgeUrl?: string;
 }
 
-export function MapWidget({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9090' }: MapWidgetProps) {
+export function MapWidget({ mapData, robotPose }: MapWidgetProps) {
     return (
         <div style={containerStyle}>
             <MapViewer
                 mapData={mapData}
                 robotPose={robotPose}
-                rosbridgeUrl={rosbridgeUrl}
             />
         </div>
     );
