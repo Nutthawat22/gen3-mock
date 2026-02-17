@@ -6,10 +6,9 @@ import type { OccupancyGrid } from '../../types/map-editor.types';
 interface MapViewerProps {
     mapData: OccupancyGrid | null;
     robotPose?: { x: number; y: number; yaw: number } | null;
-    rosbridgeUrl?: string;
 }
 
-export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9090' }: MapViewerProps) {
+export function MapViewer({ mapData, robotPose }: MapViewerProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const [scale, setScale] = useState(2);
@@ -20,7 +19,7 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
     // Joystick state
     const [joystickPos, setJoystickPos] = useState({ x: 0, y: 0 });
     const [joystickDragging, setJoystickDragging] = useState(false);
-    const [rosbridgeConnected, setRosbridgeConnected] = useState(false);
+    const [rosbridgeConnected, _setRosbridgeConnected] = useState(false);
     const joystickRef = useRef<HTMLDivElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
     const velocityRef = useRef({ linear: 0, angular: 0 });
@@ -59,39 +58,7 @@ export function MapViewer({ mapData, robotPose, rosbridgeUrl = 'ws://localhost:9
     }, []);
 
     // Existing ROSBridge connection for Joystick /cmd_vel (Keeping as is for now)
-    useEffect(() => {
-        const ws = new WebSocket(rosbridgeUrl);
-        wsRef.current = ws;
 
-        ws.onopen = () => {
-            console.log('✅ ROSBridge connected');
-            setRosbridgeConnected(true);
-
-            // Advertise /cmd_vel
-            ws.send(JSON.stringify({
-                op: 'advertise',
-                topic: '/cmd_vel',
-                type: 'geometry_msgs/Twist'
-            }));
-        };
-
-        ws.onerror = () => {
-            console.error('❌ ROSBridge error');
-            setRosbridgeConnected(false);
-        };
-
-        ws.onclose = () => {
-            console.log('🔌 ROSBridge disconnected');
-            setRosbridgeConnected(false);
-        };
-
-        return () => {
-            if (ws.readyState === WebSocket.OPEN) {
-                // Close connection
-            }
-            ws.close();
-        };
-    }, [rosbridgeUrl]);
 
     // Publish velocity only when dragging
     useEffect(() => {

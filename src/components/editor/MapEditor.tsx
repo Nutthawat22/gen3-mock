@@ -9,22 +9,13 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { useMapEditorState } from '../../contexts/MapEditorContext';
 import type { MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
 import { pixelToWorld } from '../../utils/mapTransforms';
-import { saveMapToDisk } from '../../shared/utils/exportUtils';
-
-
+import { createApiPayload } from '../../shared/utils/exportUtils';
 import { useMapEditor } from '../../hooks/useMapEditor';
-import { useMapManager } from '../../hooks/useMapManager';
 import { parsePGM } from '../../utils/mapParsers';
-
-import { AppConfig } from '../../config';
-
-// ...
 
 export const MapEditor: React.FC = () => {
     const { state, dispatch } = useMapEditorState();
-    const rosBridgeUrl = AppConfig.WS_BASE_URL;
-    const { } = useMapManager({ rosbridgeUrl: rosBridgeUrl });
-    const { loadMap } = useMapEditor(rosBridgeUrl);
+    const { loadMap } = useMapEditor();
 
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
     const [selectedMap, setSelectedMap] = useState<string>('');
@@ -368,6 +359,23 @@ export const MapEditor: React.FC = () => {
         dispatch({ type: 'DELETE_SELECTED' });
     }, [dispatch]);
 
+    const handleSaveMap = async () => {
+        if (!mapName.trim()) {
+            alert('Please enter a map name');
+            return;
+        }
+
+        try {
+            // Using the API-based save
+            const payload = await createApiPayload(state, mapName);
+            await MapService.saveMap(payload);
+            alert(`Map '${mapName}' saved successfully to server!`);
+        } catch (error) {
+            console.error('Failed to save map:', error);
+            alert('Failed to save map to server. See console for details.');
+        }
+    };
+
     return (
         <div className="h-screen w-full flex flex-col bg-gray-900 text-white overflow-hidden">
             {/* Header */}
@@ -423,9 +431,9 @@ export const MapEditor: React.FC = () => {
                             className="text-xs bg-gray-700 text-white rounded border border-gray-600 px-2 py-1 w-32"
                         />
                         <button
-                            onClick={() => saveMapToDisk(state, mapName)}
+                            onClick={handleSaveMap}
                             className="text-xs bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded text-white font-medium flex items-center gap-1"
-                            title="Save Map & Config"
+                            title="Save Map to Server"
                         >
                             💾 Save Map
                         </button>
@@ -479,16 +487,16 @@ export const MapEditor: React.FC = () => {
                         Delete
                     </button>
                 </div>
-            </header>
+            </header >
 
             {/* Main Content Area */}
-            <main
+            < main
                 className="flex-1 flex flex-row overflow-hidden relative"
                 style={{ display: 'flex', flexDirection: 'row' }} // Force flex layout
             >
 
                 {/* Left: Elements List (Fixed Width) */}
-                <aside
+                < aside
                     className="w-32 flex-none bg-gray-800 border-r border-gray-700 overflow-y-auto z-20 flex flex-col"
                     style={{ width: '8rem', flex: 'none' }}
                 >
@@ -497,10 +505,10 @@ export const MapEditor: React.FC = () => {
                         selectedId={state.selectedId}
                         onSelect={(id, type) => dispatch({ type: 'SELECT_ITEM', payload: { id, type } })}
                     />
-                </aside>
+                </aside >
 
                 {/* Center: Map Canvas (Flexible Width) */}
-                <div className="flex-1 relative bg-black min-w-0">
+                < div className="flex-1 relative bg-black min-w-0" >
                     <MapCanvas
                         image={state.annotations.mapMetadata.image}
                         metadata={state.annotations.mapMetadata.width > 0 ? state.annotations.mapMetadata : null}
@@ -523,91 +531,93 @@ export const MapEditor: React.FC = () => {
                         showControls={showControls}
                         onControlPointDrag={handleControlPointDrag}
                     />
-                </div>
+                </div >
 
                 {/* Right: Properties Panel (Fixed Width) */}
-                <aside
+                < aside
                     className="w-80 flex-none bg-gray-800 border-l border-gray-700 overflow-y-auto flex flex-col z-20 shadow-xl"
                     style={{ width: '20rem', flex: 'none' }} // Force fixed width
                 >
-                    {state.mode === 'brush' ? (
-                        <div className="p-4">
-                            <h2 className="font-bold text-lg mb-4">Brush Settings</h2>
+                    {
+                        state.mode === 'brush' ? (
+                            <div className="p-4">
+                                <h2 className="font-bold text-lg mb-4">Brush Settings</h2>
 
-                            <div className="mb-4">
-                                <label className="block text-sm text-gray-400 mb-1">Size (square px)</label>
-                                <input
-                                    type="range"
-                                    min="1"
-                                    max="5"
-                                    step="1"
-                                    value={state.brushSize}
-                                    onChange={(e) => dispatch({ type: 'SET_BRUSH_SIZE', payload: parseInt(e.target.value) })}
-                                    className="w-full"
-                                />
-                                <div className="text-right text-sm text-gray-300">{state.brushSize}px</div>
-                            </div>
+                                <div className="mb-4">
+                                    <label className="block text-sm text-gray-400 mb-1">Size (square px)</label>
+                                    <input
+                                        type="range"
+                                        min="1"
+                                        max="5"
+                                        step="1"
+                                        value={state.brushSize}
+                                        onChange={(e) => dispatch({ type: 'SET_BRUSH_SIZE', payload: parseInt(e.target.value) })}
+                                        className="w-full"
+                                    />
+                                    <div className="text-right text-sm text-gray-300">{state.brushSize}px</div>
+                                </div>
 
-                            <div className="mb-4">
-                                <label className="block text-sm text-gray-400 mb-2">Type</label>
-                                <div className="flex gap-2">
-                                    <button
-                                        onClick={() => dispatch({ type: 'SET_BRUSH_VALUE', payload: 0 })}
-                                        className={`flex-1 py-2 px-3 rounded text-sm border ${state.brushValue === 0
-                                            ? 'bg-black border-red-500 text-white'
-                                            : 'bg-gray-800 border-gray-600 text-gray-400 hover:bg-gray-700'
-                                            }`}
-                                    >
-                                        Occupied (Black)
-                                    </button>
-                                    <button
-                                        onClick={() => dispatch({ type: 'SET_BRUSH_VALUE', payload: 255 })}
-                                        className={`flex-1 py-2 px-3 rounded text-sm border ${state.brushValue === 255
-                                            ? 'bg-white text-black border-red-500'
-                                            : 'bg-gray-800 border-gray-600 text-gray-400 hover:bg-gray-700'
-                                            }`}
-                                    >
-                                        Free (White)
-                                    </button>
+                                <div className="mb-4">
+                                    <label className="block text-sm text-gray-400 mb-2">Type</label>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => dispatch({ type: 'SET_BRUSH_VALUE', payload: 0 })}
+                                            className={`flex-1 py-2 px-3 rounded text-sm border ${state.brushValue === 0
+                                                ? 'bg-black border-red-500 text-white'
+                                                : 'bg-gray-800 border-gray-600 text-gray-400 hover:bg-gray-700'
+                                                }`}
+                                        >
+                                            Occupied (Black)
+                                        </button>
+                                        <button
+                                            onClick={() => dispatch({ type: 'SET_BRUSH_VALUE', payload: 255 })}
+                                            className={`flex-1 py-2 px-3 rounded text-sm border ${state.brushValue === 255
+                                                ? 'bg-white text-black border-red-500'
+                                                : 'bg-gray-800 border-gray-600 text-gray-400 hover:bg-gray-700'
+                                                }`}
+                                        >
+                                            Free (White)
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="p-3 bg-gray-800 rounded border border-gray-700 text-xs text-gray-400 mt-6">
+                                    <p>ℹ️ Drawing modifies the underlying map image.</p>
+                                    <p className="mt-1">Use 'Free' to erase obstacles.</p>
                                 </div>
                             </div>
-
-                            <div className="p-3 bg-gray-800 rounded border border-gray-700 text-xs text-gray-400 mt-6">
-                                <p>ℹ️ Drawing modifies the underlying map image.</p>
-                                <p className="mt-1">Use 'Free' to erase obstacles.</p>
+                        ) : state.selectedId && state.selectedType ? (
+                            <PropertiesPanel
+                                selectedId={state.selectedId}
+                                selectedType={state.selectedType}
+                                annotations={state.annotations}
+                                onUpdate={(id: string, updates: any) => {
+                                    if (state.selectedType === 'waypoint') {
+                                        dispatch({ type: 'UPDATE_WAYPOINT', payload: { id, updates } });
+                                    } else if (state.selectedType === 'path') {
+                                        dispatch({ type: 'UPDATE_PATH', payload: { id, updates } });
+                                    } else if (state.selectedType === 'zone') {
+                                        dispatch({ type: 'UPDATE_ZONE', payload: { id, updates } });
+                                    }
+                                }}
+                                onDelete={handleDelete}
+                                showControls={showControls}
+                                onToggleControls={setShowControls}
+                            />
+                        ) : (
+                            <div className="flex flex-col items-center justify-center h-full text-gray-500 p-8 text-center select-none">
+                                <span className="text-4xl mb-4 opacity-50">👆</span>
+                                <p className="font-medium mb-2">No Selection</p>
+                                <p className="text-sm opacity-70">
+                                    Select an item on the map to view properties.
+                                </p>
                             </div>
-                        </div>
-                    ) : state.selectedId && state.selectedType ? (
-                        <PropertiesPanel
-                            selectedId={state.selectedId}
-                            selectedType={state.selectedType}
-                            annotations={state.annotations}
-                            onUpdate={(id: string, updates: any) => {
-                                if (state.selectedType === 'waypoint') {
-                                    dispatch({ type: 'UPDATE_WAYPOINT', payload: { id, updates } });
-                                } else if (state.selectedType === 'path') {
-                                    dispatch({ type: 'UPDATE_PATH', payload: { id, updates } });
-                                } else if (state.selectedType === 'zone') {
-                                    dispatch({ type: 'UPDATE_ZONE', payload: { id, updates } });
-                                }
-                            }}
-                            onDelete={handleDelete}
-                            showControls={showControls}
-                            onToggleControls={setShowControls}
-                        />
-                    ) : (
-                        <div className="flex flex-col items-center justify-center h-full text-gray-500 p-8 text-center select-none">
-                            <span className="text-4xl mb-4 opacity-50">👆</span>
-                            <p className="font-medium mb-2">No Selection</p>
-                            <p className="text-sm opacity-70">
-                                Select an item on the map to view properties.
-                            </p>
-                        </div>
-                    )}
-                </aside>
+                        )
+                    }
+                </aside >
 
-            </main>
-        </div>
+            </main >
+        </div >
     );
 };
 

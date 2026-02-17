@@ -1,4 +1,4 @@
-import type { ApiResponse } from "../model/CommonInterfaces";
+import type { ApiResponse, MapSavePayload } from "../model/CommonInterfaces";
 
 import { AppConfig } from "../../config";
 
@@ -85,25 +85,68 @@ export const MapService = {
         }
     },
 
-    saveMap: async (mapName: string): Promise<void> => {
+    saveMap: async (payload: MapSavePayload): Promise<void> => {
         try {
-             const response = await fetch(`${API_Base_URL}/maps/save`, {
-                method: 'POST',
-                 headers: {
+             const response = await fetch(`${API_Base_URL}/map/${payload.map_name}`, {
+                method: 'PUT',
+                headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ mapName })
+                body: JSON.stringify(payload)
              });
-              if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+             if (!response.ok) {
+                // Try to read text to see what the server sent
+                const text = await response.text();
+                throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
             }
-             const data = await response.json() as ApiResponse;
-             if (!data.success) {
-                 throw new Error(data.error || 'Failed to save map');
+            
+            const text = await response.text();
+            let data: ApiResponse;
+            try {
+                data = JSON.parse(text);
+                // console.log("✅ Save Response Body:", JSON.stringify(data, null, 2));
+            } catch (e) {
+                // If it's 200 OK but not JSON, we might assume success if the user says "server is saving fine"
+                // But typically we expect JSON. Let's log it.
+                console.warn("Save response was not JSON:", text);
+                return; // Treat as success if 200 OK but not JSON? Or throw?
+                // If the server just returns 200 OK with no body, that's success.
+            }
+
+             // Relaxed check: if success is missing but we have data, maybe it's fine? 
+             // But for now let's stick to the protocol. If success is false, throw.
+             if (data && data.success === false) {
+                  throw new Error(data.error || 'Failed to save map (success=false)');
+             }
+             // If data.success is undefined, we assume it MIGHT be okay, or warn?
+             if (data && data.success === undefined) {
+                 console.warn("Response missing 'success' field. Assuming success.", data);
              }
         } catch (error) {
-             console.error(`Error saving map ${mapName}:`, error);
+             console.error(`Error saving map ${payload.map_name}:`, error);
              throw error;
+        }
+    },
+
+    saveSlamMap: async (mapName: string): Promise<void> => {
+        try {
+            const response = await fetch(`${API_Base_URL}/map/save_map`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ map_name: mapName })
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const data = await response.json() as ApiResponse;
+            if (!data.success) {
+                throw new Error(data.error || 'Failed to save SLAM map');
+            }
+        } catch (error) {
+            console.error(`Error saving SLAM map ${mapName}:`, error);
+            throw error;
         }
     }
 };

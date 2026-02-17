@@ -7,13 +7,13 @@ interface JoystickProps {
 }
 
 export function Joystick({
-    rosbridgeUrl = 'ws://localhost:9090',
+    rosbridgeUrl: _rosbridgeUrl = 'ws://localhost:9090',
     topic = '/cmd_vel',
     frameId = 'base_link'
 }: JoystickProps) {
     const [joystickPos, setJoystickPos] = useState({ x: 0, y: 0 });
     const [joystickDragging, setJoystickDragging] = useState(false);
-    const [rosbridgeConnected, setRosbridgeConnected] = useState(false);
+    const [rosbridgeConnected, _setRosbridgeConnected] = useState(false);
     const joystickRef = useRef<HTMLDivElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
     const velocityRef = useRef({ linear: 0, angular: 0 });
@@ -43,44 +43,7 @@ export function Joystick({
         };
     };
 
-    useEffect(() => {
-        const ws = new WebSocket(rosbridgeUrl);
-        wsRef.current = ws;
 
-        ws.onopen = () => {
-            console.log('✅ ROSBridge connected (Joystick)');
-            setRosbridgeConnected(true);
-
-            // Advertise /cmd_vel with TwistStamped
-            ws.send(JSON.stringify({
-                op: 'advertise',
-                topic: topic,
-                type: 'geometry_msgs/TwistStamped'
-            }));
-        };
-
-        ws.onerror = () => {
-            console.error('❌ ROSBridge error (Joystick)');
-            setRosbridgeConnected(false);
-        };
-
-        ws.onclose = () => {
-            console.log('🔌 ROSBridge disconnected (Joystick)');
-            setRosbridgeConnected(false);
-        };
-
-        return () => {
-            if (ws.readyState === WebSocket.OPEN) {
-                // Stop command
-                ws.send(JSON.stringify({
-                    op: 'publish',
-                    topic: topic,
-                    msg: createTwistStampedMsg(0.0, 0.0)
-                }));
-            }
-            ws.close();
-        };
-    }, [rosbridgeUrl, topic]);
 
     // Publish velocity only when dragging
     useEffect(() => {

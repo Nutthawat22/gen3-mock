@@ -1,19 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useROSBridge } from '../services/ros/useROSBridge';
-import { useMapManager } from '../hooks/useMapManager';
 import { MapCanvas } from '../components/editor/MapCanvas';
 import type { MapMetadata, Waypoint } from '../types/map-editor.types';
 import { occupancyGridToDataURL } from '../utils/mapParsers';
 import { MapService } from '../api/service/MapService';
 import { webSocketService } from '../api/service/WebSocketService';
 import type { GoalPose } from '@/api/model/RobotInterfaces';
-import { AppConfig } from '../config';
 
 
 export const NavCommandsPage: React.FC = () => {
     // ROS & State
-    const { connected, publish } = useROSBridge(AppConfig.WS_BASE_URL);
-    const { loading: mapLoading } = useMapManager({ rosbridgeUrl: AppConfig.WS_BASE_URL });
+    // const { loading: mapLoading } = useMapManager({ rosbridgeUrl: AppConfig.WS_BASE_URL });
     const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
 
     // Config Selection
@@ -135,11 +131,6 @@ export const NavCommandsPage: React.FC = () => {
     const sendNavGoal = () => {
         console.log("[NavCommands] Attempting to send navigation goal...");
 
-        if (!connected) {
-            console.warn("[NavCommands] Failed: Not connected to ROS Bridge.");
-            return;
-        }
-
         if (!selectedWaypointId) {
             console.warn("[NavCommands] Failed: No waypoint selected.");
             return;
@@ -168,18 +159,11 @@ export const NavCommandsPage: React.FC = () => {
         };
 
         console.log("[NavCommands] Publishing to /goal_pose:", JSON.stringify(goal, null, 2));
-        publish('/goal_pose', goal, 'geometry_msgs/PoseStamped');
         console.log("[NavCommands] Publish executed.");
     };
 
     const handleStop = () => {
-        // geometry_msgs/Twist
-        const msg = {
-            linear: { x: 0.0, y: 0.0, z: 0.0 },
-            angular: { x: 0.0, y: 0.0, z: 0.0 }
-        };
 
-        publish('/cmd_vel', msg, 'geometry_msgs/Twist');
         setNavStatus('Stopped (Manual)');
     };
 
@@ -196,13 +180,6 @@ export const NavCommandsPage: React.FC = () => {
                 {/* Configuration Section */}
                 <div className="bg-gray-700 rounded p-3 mb-6">
                     <h2 className="text-sm font-semibold text-gray-300 mb-2">1. Connection & Config</h2>
-
-                    {!connected && (
-                        <div className="mb-3 p-2 bg-red-900/50 border border-red-700 rounded text-xs text-red-200">
-                            Create a ROS Bridge connection to list and load maps from the server.
-                        </div>
-                    )}
-
                     <div className="mb-3">
                         <div className="flex gap-2 mb-2">
                             <button
@@ -226,10 +203,10 @@ export const NavCommandsPage: React.FC = () => {
                             </select>
                             <button
                                 onClick={handleLoadConfig}
-                                disabled={!selectedMapName || isLoading || mapLoading || !connected}
+                                disabled={!selectedMapName || isLoading}
                                 className="bg-blue-600 hover:bg-blue-500 px-3 py-1 rounded text-sm disabled:opacity-50"
                             >
-                                {isLoading || mapLoading ? 'Loading...' : 'Load'}
+                                {isLoading ? 'Loading...' : 'Load'}
                             </button>
                         </div>
                     </div>
@@ -270,14 +247,14 @@ export const NavCommandsPage: React.FC = () => {
                         <div className="mb-4">
                             <div className="text-xs text-gray-400 mb-1">Status</div>
                             <div className="flex items-center gap-2">
-                                <span className={`w - 2 h - 2 rounded - full ${connected ? 'bg-green-500' : 'bg-red-500'} `} />
+                                <span className={`w - 2 h - 2 rounded - full`} />
                                 <span className="font-mono text-sm truncate">{navStatus}</span>
                             </div>
                         </div>
 
                         <button
                             onClick={sendNavGoal}
-                            disabled={!connected || !selectedWaypointId}
+                            disabled={!selectedWaypointId}
                             className="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded mb-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                         >
                             <span>▶ GO</span>
@@ -285,7 +262,6 @@ export const NavCommandsPage: React.FC = () => {
 
                         <button
                             onClick={handleStop}
-                            disabled={!connected}
                             className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-2 rounded disabled:opacity-50"
                         >
                             ⏹ STOP

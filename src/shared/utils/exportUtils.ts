@@ -66,7 +66,7 @@ async function exportMapFiles(dirHandle: any, metadata: MapMetadata, mapName: st
     await writeFile(dirHandle, `${mapName}.yaml`, yaml.dump(mapYaml));
 }
 
-async function exportSiteConfig(dirHandle: any, annotations: EditorState['annotations']) {
+export async function generateSiteConfigYaml(annotations: EditorState['annotations']): Promise<string> {
     // 1. Create a mapping of Waypoint ID -> Index
     const waypointIdToIndex = new Map<string, number>();
     annotations.waypoints.forEach((wp, index) => {
@@ -117,13 +117,6 @@ async function exportSiteConfig(dirHandle: any, annotations: EditorState['annota
             const startWp = pathWaypoints[i];
             const endWp = pathWaypoints[i+1];
             
-            // Add Start Node (if not already added by previous segment end)
-            // Note: In a patrol [A, B, C], we add A. Segment A->B ends at B. Segment B->C starts at B.
-            // We should add A. Then Loop adds intermediates. Then we add B.
-            // But wait, if we add B at end of A->B, and then B at start of B->C, we duplicate.
-            // Standard Approach: Add Start. Add Intermediates. (End is start of next).
-            // Final point added after loop.
-            
             const startIndex = waypointIdToIndex.get(startWp!.id);
             if (startIndex !== undefined) routeIndices.push(startIndex);
 
@@ -132,11 +125,9 @@ async function exportSiteConfig(dirHandle: any, annotations: EditorState['annota
                 const [c1, c2] = path.controls[i];
                 
                 // Estimate length for sampling
-                // Simple chord length for estimation
                 const l = dist(startWp!.position, endWp!.position); 
-                // Determine step count (e.g. every 0.2m)
                 const stepSize = 0.2; 
-                const steps = Math.max(5, Math.floor(l / stepSize)); // Minimum 5 points for a curve
+                const steps = Math.max(5, Math.floor(l / stepSize)); 
 
                 for (let s = 1; s < steps; s++) {
                     const t = s / steps;
@@ -150,7 +141,7 @@ async function exportSiteConfig(dirHandle: any, annotations: EditorState['annota
                         pose: {
                             x: Number(p.x.toFixed(4)),
                             y: Number(p.y.toFixed(4)),
-                            theta: 0 // Orientation for path nodes usually irrelevant or tangent (TODO if needed)
+                            theta: 0 
                         }
                     });
                     
@@ -179,8 +170,62 @@ async function exportSiteConfig(dirHandle: any, annotations: EditorState['annota
     };
 
     // 6. Export to YAML
-    const dumpConfig = yaml.dump(siteConfig).replace(/'y':/g, 'y:');
-    
+    return yaml.dump(siteConfig).replace(/'y':/g, 'y:');
+}
+
+export async function blobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const base64String = reader.result as string;
+            // Remove data url prefix (e.g. "data:image/x-portable-graymap;base64,")
+            const base64Content = base64String.split(',')[1];
+            resolve(base64Content);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+    });
+}
+
+// Prepare Payload for API
+export async function createApiPayload(state: EditorState, mapName: string) {
+    const metadata = state.annotations.mapMetadata;
+    const pgmFilename = `${mapName}.pgm`;
+
+    // 1. Generate PGM Blob -> Base64
+    const pgmBlob = await generatePGMBlob(metadata.image, metadata.width, metadata.height);
+    if (!pgmBlob) throw new Error("Failed to generate PGM");
+    const pgmBase64 = await blobToBase64(pgmBlob);
+
+    // 2. Generate Map YAML (config for the PGM)
+    const mapYamlObj = {
+        image: pgmFilename,
+        resolution: metadata.resolution,
+        origin: metadata.origin,
+        negate: metadata.negate,
+        occupied_thresh: metadata.occupied_thresh,
+        free_thresh: metadata.free_thresh,
+        mode: 'trinary'
+    };
+    const mapYaml = yaml.dump(mapYamlObj).replace(/'y':/g, 'y:');
+
+    // 3. Generate Robot Custom (Site Config)
+    const robotCustom = await generateSiteConfigYaml(state.annotations);
+
+    // 4. Editor Custom (Raw State)
+    const editorCustom = state.annotations;
+
+    return {
+        map_name: mapName,
+        pgm_data: pgmBase64,
+        yaml_data: mapYaml,
+        robot_custom: robotCustom,
+        editor_custom: editorCustom
+    };
+}
+
+async function exportSiteConfig(dirHandle: any, annotations: EditorState['annotations']) {
+    const dumpConfig = await generateSiteConfigYaml(annotations);
     await writeFile(dirHandle, 'site_config.yaml', dumpConfig);
 }
 

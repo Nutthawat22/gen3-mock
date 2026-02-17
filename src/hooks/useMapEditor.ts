@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState, useEffect } from 'react';
+import { useRef, useCallback } from 'react';
 import { MapService } from '../api/service/MapService';
 import { parsePGM } from '../utils/mapParsers';
 import yaml from 'js-yaml';
@@ -15,23 +15,11 @@ const COLOR_UNKNOWN = { r: 205, g: 205, b: 205, a: 255 };  // Gray
 
 
 
-export function useMapEditor(rosbridgeUrl: string) {
+export function useMapEditor() {
   const wsRef = useRef<WebSocket | null>(null);
-  const [connected, setConnected] = useState(false);
   
   // Connect to ROS
-  useEffect(() => {
-    const ws = new WebSocket(rosbridgeUrl);
-    wsRef.current = ws;
 
-    ws.onopen = () => {
-      console.log('✅ Map Editor connected to ROSBridge');
-      setConnected(true);
-    };
-
-    ws.onclose = () => setConnected(false);
-    return () => ws.close();
-  }, [rosbridgeUrl]);
 
   /**
    * Convert OccupancyGrid message to ImageData for Canvas
@@ -262,7 +250,6 @@ export function useMapEditor(rosbridgeUrl: string) {
   }, []);
 
   return {
-    connected,
     gridToImageData,
     publishEditedMap,
     saveEditedMap,
