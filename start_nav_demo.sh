@@ -56,10 +56,10 @@ rviz2 -d $(ros2 pkg prefix nav2_bringup)/share/nav2_bringup/rviz/nav2_default_vi
 RVIZ_PID=$!
 sleep 2
 
-# 5. Launch ROSBridge
-echo "🌉 Starting ROSBridge on port 9090..."
-ros2 launch rosbridge_server rosbridge_websocket_launch.xml delay_between_messages:=0.0 > /tmp/rosbridge.log 2>&1 &
-ROSBRIDGE_PID=$!
+# # 5. Launch ROSBridge
+# echo "🌉 Starting ROSBridge on port 9090..."
+# ros2 launch rosbridge_server rosbridge_websocket_launch.xml delay_between_messages:=0.0 > /tmp/rosbridge.log 2>&1 &
+# ROSBRIDGE_PID=$!
 
 # 6. Mock HMI Manager (for Map Listing)
 echo "🎭 Starting Mock HMI Manager for map listing..."
