@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import yaml from 'js-yaml';
+
 import { MapService } from '../../api/service/MapService';
 import { v4 as uuidv4 } from 'uuid';
 import Konva from 'konva';
@@ -7,11 +7,11 @@ import { MapCanvas } from './MapCanvas';
 import { ElementsList } from './ElementsList';
 import { PropertiesPanel } from './PropertiesPanel';
 import { useMapEditorState } from '../../contexts/MapEditorContext';
-import type { MapMetadata, Waypoint, Path, Zone } from '../../types/map-editor.types';
+import type { Waypoint, Path, Zone } from '../../types/map-editor.types';
 import { pixelToWorld } from '../../utils/mapTransforms';
 import { createApiPayload } from '../../shared/utils/exportUtils';
 import { useMapEditor } from '../../hooks/useMapEditor';
-import { parsePGM } from '../../utils/mapParsers';
+
 
 export const MapEditor: React.FC = () => {
     const { state, dispatch } = useMapEditorState();
@@ -45,159 +45,23 @@ export const MapEditor: React.FC = () => {
             processMapLoad(result.dataUrl, result.metadata);
             if (result.annotations) {
                 dispatch({ type: 'LOAD_ANNOTATIONS', payload: result.annotations });
+            } else {
+                // Annotations missing? Clear them!
+                dispatch({
+                    type: 'LOAD_ANNOTATIONS',
+                    payload: {
+                        waypoints: [],
+                        paths: [],
+                        zones: []
+                    }
+                });
             }
         } else {
             alert('Failed to load map from server.');
         }
     };
 
-    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
 
-        let yamlFile: File | null = null;
-        let pgmFile: File | null = null;
-        let jsonFile: File | null = null;
-
-        for (let i = 0; i < files.length; i++) {
-            const file = files[i];
-            if (file.name.endsWith('.yaml') || file.name.endsWith('.yml')) {
-                yamlFile = file;
-            } else if (file.name.endsWith('.pgm')) {
-                pgmFile = file;
-            } else if (file.name.endsWith('.json')) {
-                jsonFile = file;
-            }
-        }
-
-        if (jsonFile) {
-            const text = await jsonFile.text();
-            try {
-                const data = JSON.parse(text);
-                if (data.mapMetadata) {
-                    dispatch({ type: 'LOAD_MAP', payload: data.mapMetadata });
-                }
-                dispatch({ type: 'LOAD_ANNOTATIONS', payload: data });
-            } catch (e) {
-                console.error(e);
-                alert("Failed to load JSON");
-            }
-        }
-
-        // Unified Site Config Loader (YAML)
-        if (yamlFile && !pgmFile && !jsonFile) {
-            const text = await yamlFile.text();
-            try {
-                const data: any = yaml.load(text);
-
-                // Check if it's our unified format
-                if (data.waypoints && data.patrol_routes) {
-                    // 1. Parse Waypoints & Create ID Mapping
-                    const newWaypoints: Waypoint[] = [];
-                    const indexToIdMap: string[] = []; // Index -> New UUID
-
-                    if (Array.isArray(data.waypoints)) {
-                        data.waypoints.forEach((wpData: any) => {
-                            const newId = uuidv4();
-                            indexToIdMap.push(newId);
-                            newWaypoints.push({
-                                id: newId,
-                                name: wpData.name || 'Untitled',
-                                type: wpData.type || 'standard',
-                                position: {
-                                    x: wpData.pose?.x || 0,
-                                    y: wpData.pose?.y || 0
-                                },
-                                orientation: wpData.pose?.theta || 0
-                            });
-                        });
-                    }
-
-                    // 2. Parse Zones
-                    const newZones: Zone[] = [];
-                    if (data.keepout_zones && Array.isArray(data.keepout_zones)) {
-                        data.keepout_zones.forEach((zoneData: any) => {
-                            newZones.push({
-                                id: uuidv4(),
-                                name: zoneData.name || 'Zone',
-                                type: zoneData.type || 'forbidden',
-                                polygon: zoneData.points?.map((p: number[]) => ({ x: p[0], y: p[1] })) || [],
-                                properties: {}
-                            });
-                        });
-                    }
-
-                    // 3. Parse Paths & Resolve Indices
-                    const newPaths: Path[] = [];
-                    if (data.patrol_routes && Array.isArray(data.patrol_routes)) {
-                        data.patrol_routes.forEach((routeData: any) => {
-                            // Map indices [0, 2] -> [UUID_0, UUID_2]
-                            const resolvedWaypoints = (routeData.waypoints || [])
-                                .map((index: number) => indexToIdMap[index])
-                                .filter((id: string) => !!id); // Filter out undefined if bad index
-
-                            newPaths.push({
-                                id: uuidv4(),
-                                name: routeData.name || 'Route',
-                                type: routeData.type || 'patrol',
-                                waypoints: resolvedWaypoints
-                            });
-                        });
-                    }
-
-                    // 4. Dispatch Load
-                    // We construct a partial object matching MapAnnotations structure
-                    // The reducer should handle merging or replacing
-                    const annotationsPayload = {
-                        waypoints: newWaypoints,
-                        zones: newZones,
-                        paths: newPaths,
-                        // Preserve existing map metadata if strictly loading config
-                        // or provide empty if we want to be safe (reducer likely keeps existing if undefined)
-                        mapMetadata: state.annotations.mapMetadata
-                    };
-
-                    dispatch({ type: 'LOAD_ANNOTATIONS', payload: annotationsPayload });
-                    return; // Done
-                }
-            } catch (e) {
-                console.warn("YAML was not a site config, processing as map config if PGM present...");
-            }
-        }
-
-        if (yamlFile && pgmFile) {
-            const yamlText = await yamlFile.text();
-            try {
-                const parsed: any = yaml.load(yamlText);
-                const pgmBuffer = await pgmFile.arrayBuffer();
-                const { width, height, dataUrl } = parsePGM(pgmBuffer);
-
-                const metadata: MapMetadata = {
-                    image: dataUrl,
-                    resolution: parsed.resolution,
-                    origin: parsed.origin,
-                    occupied_thresh: parsed.occupied_thresh,
-                    free_thresh: parsed.free_thresh,
-                    negate: parsed.negate,
-                    width: width,
-                    height: height
-                };
-
-                processMapLoad(dataUrl, metadata);
-
-            } catch (err) {
-                console.error("Error loading map:", err);
-                alert("Failed to load map files.");
-            }
-        } else {
-            // Updated validation logic
-            if (!jsonFile && !(yamlFile && !pgmFile)) {
-                // If it wasn't a standalone YAML config and wasn't a JSON...
-                // And we didn't have the pair (checked above), then alert.
-                alert("Please select a valid file set:\n- Map: .yaml + .pgm\n- Config: .yaml (Unified) or .json");
-            }
-        }
-    };
 
     const [isDragging, setIsDragging] = useState(false);
     const [activeWaypointId, setActiveWaypointId] = useState<string | null>(null);
@@ -439,19 +303,7 @@ export const MapEditor: React.FC = () => {
                         </button>
                     </div>
 
-                    <div className="w-px h-6 bg-gray-600 mx-1"></div>
 
-                    {/* Legacy File Input (Hidden or Small) */}
-                    <label className="text-xs text-gray-400 cursor-pointer hover:text-white" title="Manual File Upload">
-                        📂 Import
-                        <input
-                            type="file"
-                            multiple
-                            accept=".yaml,.yml,.pgm,.json"
-                            onChange={handleFileUpload}
-                            className="hidden"
-                        />
-                    </label>
                 </div>
 
                 {/* Toolbar */}

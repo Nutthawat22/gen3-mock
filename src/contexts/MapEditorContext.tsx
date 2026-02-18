@@ -87,7 +87,10 @@ function editorReducer(state: EditorState, action: Action): EditorState {
         case 'LOAD_ANNOTATIONS':
             return {
                 ...state,
-                annotations: action.payload
+                annotations: {
+                    ...state.annotations,
+                    ...action.payload
+                }
             };
         case 'ADD_WAYPOINT':
             return {

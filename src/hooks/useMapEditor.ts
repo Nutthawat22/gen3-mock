@@ -232,10 +232,21 @@ export function useMapEditor() {
                  negate: parsedYaml.negate || 0
              };
 
-             // Optional: Handle annotations if they were part of the response
-             // Current payload doesn't explicitly show 'json' or 'annotations'
-             // So annotations remains null unless we add it to the interface later.
+             // Handle annotations from editor_custom
              let annotations = null;
+             // @ts-ignore - editor_custom added to API response
+             if (data.editor_custom) {
+                 try {
+                     // @ts-ignore
+                     const customData = JSON.parse(data.editor_custom);
+                     if (customData) {
+                         annotations = customData;
+                         console.log("Loaded annotations from editor_custom:", annotations);
+                     }
+                 } catch (e) {
+                     console.warn("Failed to parse editor_custom JSON:", e);
+                 }
+             }
 
              return { dataUrl, metadata, annotations };
          } else {

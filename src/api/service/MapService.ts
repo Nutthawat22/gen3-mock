@@ -11,31 +11,32 @@ export const MapService = {
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
-            interface GetMapListResponse {
-                action: string;
-                status: string;
-                timestamps: string;
-                payload: string[];
-                error?: string;
-            }
-            
-            const data = await response.json() as GetMapListResponse;
+            const data = await response.json() as any;
             
             if (data.status === 'success' && Array.isArray(data.payload)) {
                 return data.payload;
             }
-            throw new Error(data.error || 'Failed to fetch maps');
+            if (data.success === true && Array.isArray(data.maps)) {
+                return data.maps;
+            }
+
+            if (Array.isArray(data)) {
+                 return data;
+            }
+
+            throw new Error(data.error || 'Failed to fetch maps (invalid format)');
         } catch (error) {
             console.error('Error fetching maps:', error);
             throw error;
         }
     },
 
-    getMap: async (mapName: string): Promise<{ map_name: string; pgm_data: string; yaml_data: string }> => {
+    getMap: async (mapName: string): Promise<{ map_name: string; pgm_data: string; yaml_data: string; editor_custom?: string }> => {
         try {
             const response = await fetch(`${API_Base_URL}/map/${mapName}`);
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                const text = await response.text();
+                throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
             }
 
             interface GetMapResponse {
@@ -47,6 +48,7 @@ export const MapService = {
                     pgm_data: string;
                     yaml_data: string;
                     compressed: boolean;
+                    editor_custom?: string;
                 };
                 error?: string;
             }
@@ -72,12 +74,24 @@ export const MapService = {
                 },
                 body: JSON.stringify({ map_name: mapName })
             });
-             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+
+            if (!response.ok) {
+                const text = await response.text();
+                throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
             }
-            const data = await response.json() as ApiResponse;
-            if (!data.success) {
-                throw new Error(data.error || 'Failed to load map');
+
+            const text = await response.text();
+            let data: ApiResponse;
+            try {
+                data = JSON.parse(text);
+            } catch (e) {
+                console.warn("Load map response was not JSON:", text);
+                return; // Treat as success if 200 OK
+            }
+
+            // Check for success flag if present
+            if (data && data.success === false) {
+                 throw new Error(data.error || 'Failed to load map');
             }
         } catch (error) {
             console.error(`Error loading map ${mapName}:`, error);
@@ -95,7 +109,6 @@ export const MapService = {
                 body: JSON.stringify(payload)
              });
              if (!response.ok) {
-                // Try to read text to see what the server sent
                 const text = await response.text();
                 throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
             }
@@ -104,21 +117,15 @@ export const MapService = {
             let data: ApiResponse;
             try {
                 data = JSON.parse(text);
-                // console.log("✅ Save Response Body:", JSON.stringify(data, null, 2));
             } catch (e) {
-                // If it's 200 OK but not JSON, we might assume success if the user says "server is saving fine"
-                // But typically we expect JSON. Let's log it.
+
                 console.warn("Save response was not JSON:", text);
-                return; // Treat as success if 200 OK but not JSON? Or throw?
-                // If the server just returns 200 OK with no body, that's success.
+                return;
             }
 
-             // Relaxed check: if success is missing but we have data, maybe it's fine? 
-             // But for now let's stick to the protocol. If success is false, throw.
              if (data && data.success === false) {
                   throw new Error(data.error || 'Failed to save map (success=false)');
              }
-             // If data.success is undefined, we assume it MIGHT be okay, or warn?
              if (data && data.success === undefined) {
                  console.warn("Response missing 'success' field. Assuming success.", data);
              }
@@ -138,10 +145,20 @@ export const MapService = {
                 body: JSON.stringify({ map_name: mapName })
             });
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                const text = await response.text();
+                throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
             }
-            const data = await response.json() as ApiResponse;
-            if (!data.success) {
+
+            const text = await response.text();
+            let data: ApiResponse;
+            try {
+                data = JSON.parse(text);
+            } catch (e) {
+                console.warn("Save S-LAM response was not JSON:", text);
+                return; // Treat as success if 200 OK but not JSON
+            }
+
+            if (data && data.success === false) {
                 throw new Error(data.error || 'Failed to save SLAM map');
             }
         } catch (error) {
