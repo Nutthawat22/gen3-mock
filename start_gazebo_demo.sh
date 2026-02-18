@@ -5,9 +5,10 @@ source /opt/ros/jazzy/setup.bash
 
 # Set TurtleBot3 model
 export TURTLEBOT3_MODEL=waffle
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 export GAZEBO_MODEL_PATH=$GAZEBO_MODEL_PATH:/opt/ros/jazzy/share/turtlebot3_gazebo/models
 
-echo "🚀 Starting Gazebo + SLAM + ROSBridge (For UI Map Collection)..."
+echo "🚀 Starting Gazebo + SLAM + ROSBridge using Cyclone DDS (For UI Map Collection)..."
 
 # Create SLAM config file
 echo "📝 Creating SLAM configuration..."
@@ -77,14 +78,14 @@ ros2 launch turtlebot3_gazebo turtlebot3_house.launch.py > /tmp/gazebo.log 2>&1 
 GAZEBO_PID=$!
 sleep 8
 
-# 2. Launch SLAM Toolbox
-echo "🗺️  Starting SLAM Toolbox (2 Hz map updates)..."
-ros2 launch slam_toolbox online_async_launch.py \
-  use_sim_time:=True \
-  slam_params_file:=/tmp/slam_config.yaml \
-  > /tmp/slam.log 2>&1 &
-SLAM_PID=$!
-sleep 5
+# # 2. Launch SLAM Toolbox
+# echo "🗺️  Starting SLAM Toolbox (2 Hz map updates)..."
+# ros2 launch slam_toolbox online_async_launch.py \
+#   use_sim_time:=True \
+#   slam_params_file:=/tmp/slam_config.yaml \
+#   > /tmp/slam.log 2>&1 &
+# SLAM_PID=$!
+# sleep 5
 
 echo "🌉 Starting ROSBridge on port 9090..."
 ros2 launch rosbridge_server rosbridge_websocket_launch.xml delay_between_messages:=0.0 > /tmp/rosbridge.log 2>&1 &

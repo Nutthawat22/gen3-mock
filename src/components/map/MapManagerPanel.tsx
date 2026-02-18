@@ -8,7 +8,7 @@ interface MapManagerPanelProps {
 }
 
 export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
-    const { saveMap, loadSlamMap, loading, lastAction, connected } = useMapManager({ rosbridgeUrl });
+    const { saveMap, loadSlamMap, loading, lastAction } = useMapManager({ rosbridgeUrl });
     const [mapName, setMapName] = useState('');
     const [actionType, setActionType] = useState<'save' | 'load' | null>(null);
 
@@ -32,17 +32,6 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
 
     return (
         <Card title="Map Manager" icon="💾">
-            <div style={{
-                marginBottom: '15px',
-                padding: '8px',
-                backgroundColor: connected ? '#064e3b' : '#7f1d1d',
-                borderRadius: '5px',
-                fontSize: '12px',
-                textAlign: 'center'
-            }}>
-                {connected ? '✅ Connected' : '❌ Not Connected'}
-            </div>
-
             <div style={{ marginBottom: '15px' }}>
                 <label style={labelStyle}>Map Name:</label>
                 <input
@@ -59,23 +48,26 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
             <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
                 <button
                     onClick={handleSave}
-                    disabled={loading || !connected || !mapName.trim()}
+                    disabled={loading || !mapName.trim()}
                     style={{
                         ...buttonStyle,
-                        backgroundColor: connected && mapName.trim() && !loading ? '#10b981' : '#334155'
+                        backgroundColor: mapName.trim() && !loading ? '#10b981' : '#334155'
                     }}
                 >
                     {loading && actionType === 'save' ? '⏳ Saving...' : '💾 Save'}
                 </button>
                 <button
                     onClick={handleLoad}
-                    disabled={loading || !connected || !mapName.trim()}
+                    disabled={true} // Disable Load for now as removed WS
+                    title="Load via API coming soon"
                     style={{
                         ...buttonStyle,
-                        backgroundColor: connected && mapName.trim() && !loading ? '#3b82f6' : '#334155'
+                        backgroundColor: '#334155',
+                        cursor: 'not-allowed',
+                        opacity: 0.7
                     }}
                 >
-                    {loading && actionType === 'load' ? '⏳ Loading...' : '📂 Load'}
+                    📂 Load (Legacy)
                 </button>
             </div>
 
