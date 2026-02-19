@@ -16,7 +16,6 @@ class WebSocketService {
     private odomReconnectTimeout: any;
 
     private constructor() {
-        // Private constructor for singleton
     }
 
     public static getInstance(): WebSocketService {
@@ -38,7 +37,6 @@ class WebSocketService {
         this.mapWs.onmessage = async (event) => {
             try {
                 const msg = JSON.parse(event.data);
-                // Expected format: { header, info, data (base64) }
                 if (msg.info && msg.data) {
                     const binaryString = atob(msg.data);
                     const len = binaryString.length;
@@ -82,7 +80,6 @@ class WebSocketService {
         this.odomWs.onmessage = (event) => {
             try {
                 const msg = JSON.parse(event.data);
-                // Expected format: { x: 1, y: 2, yaw: 0, ... }
                 if (typeof msg.x === 'number' && typeof msg.y === 'number' && typeof msg.yaw === 'number') {
                     this.notifyOdomSubscribers({
                         x: msg.x,
@@ -108,7 +105,6 @@ class WebSocketService {
 
     public subscribeMap(callback: MapUpdateCallback) {
         this.mapSubscribers.add(callback);
-        // If not connected, connect
         if (!this.mapWs || this.mapWs.readyState !== WebSocket.OPEN) {
             this.connectMap();
         }

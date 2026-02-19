@@ -1,8 +1,13 @@
 export interface ApiResponse<T = any> {
-    success: boolean;
+    status: 'success' | 'error';
+    action: string;
+    timestamps: string;
+    payload?: T;
+    error?: string | { status_code: number; message: string };
+    success?: boolean; 
     data?: T;
-    error?: string;
 }
+
 
 export interface MapSavePayload {
     map_name: string;

@@ -1,4 +1,3 @@
-// Global Configuration
 
 // export const ROBOT_IP = '192.168.133.199';
 export const ROBOT_IP = 'localhost';
