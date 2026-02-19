@@ -4,13 +4,13 @@ import { toast } from 'react-hot-toast';
 import { MapService } from '../../../api/service/MapService';
 import { v4 as uuidv4 } from 'uuid';
 import Konva from 'konva';
-import { MapCanvas } from './MapCanvas';
+import { MapCanvas } from '../../shared/map/MapCanvas';
 import { ElementsList } from './ElementsList';
 import { PropertiesPanel } from './PropertiesPanel';
 import { useMapEditorState } from '../../../contexts/MapEditorContext';
 import type { Waypoint, Path, Zone } from '../../../types/map-editor.types';
 import { pixelToWorld } from '../../../utils/mapTransforms';
-import { createApiPayload } from '../../shared/utils/exportUtils';
+import { createApiPayload } from '../../../shared/utils/exportUtils';
 import { useMapEditor } from '../../../hooks/useMapEditor';
 
 
@@ -384,7 +384,7 @@ export const MapEditor: React.FC = () => {
                         onMouseUp={handleMouseUp}
                         brushSize={state.brushSize}
                         brushValue={state.brushValue}
-                        onMapImageUpdate={(url) => dispatch({ type: 'UPDATE_MAP_IMAGE', payload: url })}
+                        onMapImageUpdate={(url: string) => dispatch({ type: 'UPDATE_MAP_IMAGE', payload: url })}
                         showControls={showControls}
                         onControlPointDrag={handleControlPointDrag}
                     />

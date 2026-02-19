@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { Toaster, toast } from 'react-hot-toast';
 import { useLayoutState } from './hooks/useLayoutState';
 import { NavigationSidebar } from './components/layout/NavigationSidebar';
-import { MapEditPage } from './pages/MapEditPage';
-import { NavCommandPage } from './pages/NavCommandPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { DashboardEditPage } from './pages/DashboardEditPage';
+import { MapEditTab } from './tabs/MapEditTab';
+import { NavCommandTab } from './tabs/NavCommandTab';
+import { DashboardTab } from './tabs/DashboardTab';
+import { DashboardEditTab } from './tabs/DashboardEditTab';
 import { MapEditorProvider } from './contexts/MapEditorContext';
 
 function App() {
   const { layout, addComponent, removeComponent, updateLayout, resetLayout } = useLayoutState();
-  const [activePage, setActivePage] = useState<import('./components/layout/NavigationSidebar').Page>('view');
+  const [activeTab, setActiveTab] = useState<import('./components/layout/NavigationSidebar').Tab>('view');
 
   const handleSave = () => {
     toast.success('Layout saved successfully!');
@@ -20,8 +20,8 @@ function App() {
     <div>
       <Toaster position="top-right" />
       <NavigationSidebar
-        activePage={activePage}
-        onNavigate={setActivePage}
+        activeTab={activeTab}
+        onNavigate={setActiveTab}
       />
 
       <div style={{
@@ -30,16 +30,16 @@ function App() {
         overflow: 'hidden'
       }}>
         <MapEditorProvider>
-          {activePage === 'view' && (
-            <DashboardPage
+          {activeTab === 'view' && (
+            <DashboardTab
               layoutItems={layout?.items || []}
               onLayoutChange={updateLayout}
               onRemoveItem={removeComponent}
             />
           )}
 
-          {activePage === 'edit' && (
-            <DashboardEditPage
+          {activeTab === 'edit' && (
+            <DashboardEditTab
               layoutItems={layout?.items || []}
               onLayoutChange={updateLayout}
               onRemoveItem={removeComponent}
@@ -49,12 +49,12 @@ function App() {
             />
           )}
 
-          {activePage === 'map' && (
-            <MapEditPage />
+          {activeTab === 'map' && (
+            <MapEditTab />
           )}
 
-          {activePage === 'nav' && (
-            <NavCommandPage />
+          {activeTab === 'nav' && (
+            <NavCommandTab />
           )}
         </MapEditorProvider>
       </div>

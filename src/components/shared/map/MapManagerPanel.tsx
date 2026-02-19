@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMapManager } from '../../../hooks/useMapManager';
-import { Card } from '../common/Card';
+import { Card } from '../../ui/Card';
 import { toast } from 'react-hot-toast';
 import type { CSSProperties } from 'react';
 

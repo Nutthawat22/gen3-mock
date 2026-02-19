@@ -1,7 +1,7 @@
 import { type CSSProperties } from 'react';
 import GridLayout from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
-import { GridItemWrapper } from '../layout/GridItemWrapper';
+import { GridItemWrapper } from '../../layout/GridItemWrapper';
 import { getComponentById } from '../../../config/componentRegistry';
 import type { LayoutItem } from '../../../types/dashboard';
 

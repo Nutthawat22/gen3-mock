@@ -2,15 +2,15 @@ import { LayoutDashboard, Edit, Map as MapIcon, Settings, Navigation } from 'luc
 
 import type { CSSProperties } from 'react';
 
-export type Page = 'view' | 'edit' | 'map' | 'nav';
+export type Tab = 'view' | 'edit' | 'map' | 'nav';
 
 
 interface NavigationSidebarProps {
-    activePage: Page;
-    onNavigate: (page: Page) => void;
+    activeTab: Tab;
+    onNavigate: (tab: Tab) => void;
 }
 
-export function NavigationSidebar({ activePage, onNavigate }: NavigationSidebarProps) {
+export function NavigationSidebar({ activeTab, onNavigate }: NavigationSidebarProps) {
     return (
         <div style={sidebarStyle}>
             <div style={logoStyle}>
@@ -19,25 +19,25 @@ export function NavigationSidebar({ activePage, onNavigate }: NavigationSidebarP
 
             <nav style={navStyle}>
                 <NavItem
-                    active={activePage === 'view'}
+                    active={activeTab === 'view'}
                     onClick={() => onNavigate('view')}
                     icon={<LayoutDashboard size={24} />}
                     label="Dashboard"
                 />
                 <NavItem
-                    active={activePage === 'edit'}
+                    active={activeTab === 'edit'}
                     onClick={() => onNavigate('edit')}
                     icon={<Edit size={24} />}
                     label="Edit Mode"
                 />
                 <NavItem
-                    active={activePage === 'map'}
+                    active={activeTab === 'map'}
                     onClick={() => onNavigate('map')}
                     icon={<MapIcon size={24} />}
                     label="Map Custom"
                 />
                 <NavItem
-                    active={activePage === 'nav'}
+                    active={activeTab === 'nav'}
                     onClick={() => onNavigate('nav')}
                     icon={<Navigation size={24} />}
 

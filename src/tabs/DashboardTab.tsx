@@ -2,13 +2,13 @@ import React from 'react';
 import { DashboardCanvas } from '../components/features/dashboard/DashboardCanvas';
 import type { LayoutItem } from '../types/dashboard';
 
-interface DashboardPageProps {
+interface DashboardTabProps {
     layoutItems: LayoutItem[];
     onLayoutChange: (items: readonly LayoutItem[]) => void;
     onRemoveItem: (id: string) => void;
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({
+export const DashboardTab: React.FC<DashboardTabProps> = ({
     layoutItems,
     onLayoutChange,
     onRemoveItem

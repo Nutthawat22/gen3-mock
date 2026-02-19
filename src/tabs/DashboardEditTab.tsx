@@ -4,7 +4,7 @@ import { DashboardToolbar } from '../components/layout/DashboardToolbar';
 import { ComponentLibrary } from '../components/features/dashboard/ComponentLibrary';
 import type { LayoutItem, ComponentType } from '../types/dashboard';
 
-interface DashboardEditPageProps {
+interface DashboardEditTabProps {
     layoutItems: LayoutItem[];
     onLayoutChange: (items: readonly LayoutItem[]) => void;
     onRemoveItem: (id: string) => void;
@@ -13,7 +13,7 @@ interface DashboardEditPageProps {
     onSave: () => void;
 }
 
-export const DashboardEditPage: React.FC<DashboardEditPageProps> = ({
+export const DashboardEditTab: React.FC<DashboardEditTabProps> = ({
     layoutItems,
     onLayoutChange,
     onRemoveItem,
