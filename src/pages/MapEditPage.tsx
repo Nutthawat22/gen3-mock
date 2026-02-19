@@ -1,12 +1,11 @@
 import React from 'react';
 import { MapEditor } from '../components/editor/MapEditor';
 
-// Define props for MapCustomPage if needed, or leave empty
-interface MapCustomPageProps {
+interface MapEditPageProps {
     rosbridgeUrl?: string;
 }
 
-export const MapCustomPage: React.FC<MapCustomPageProps> = () => {
+export const MapEditPage: React.FC<MapEditPageProps> = () => {
     return (
         <div className="h-full w-full bg-black text-white">
             <MapEditor />

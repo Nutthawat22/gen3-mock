@@ -9,7 +9,8 @@ import type { GoalPose } from '@/api/model/RobotInterfaces';
 import { NavigationService } from '../api/service/NavigationService';
 
 
-export const NavCommandsPage: React.FC = () => {
+
+export const NavCommandPage: React.FC = () => {
     const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
 
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);

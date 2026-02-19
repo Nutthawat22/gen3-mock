@@ -15,6 +15,8 @@ export interface ComponentDefinition {
   category: 'map' | 'data' | 'camera' | 'control' | 'status';
 }
 
+export type ComponentType = string;
+
 export interface LayoutItem {
   i: string;
   x: number;
