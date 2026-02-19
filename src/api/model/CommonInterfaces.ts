@@ -1,10 +1,11 @@
 export interface ApiResponse<T = any> {
     status: 'success' | 'error';
+    status_code: number;
     action: string;
     timestamps: string;
     payload?: T;
-    error?: string | { status_code: number; message: string };
-    success?: boolean; 
+    message?: string;
+    success?: boolean;
     data?: T;
 }
 
@@ -14,5 +15,5 @@ export interface MapSavePayload {
     pgm_data: string;
     yaml_data: string;
     robot_custom: string;
-    editor_custom: any; 
+    editor_custom: any;
 }

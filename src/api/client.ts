@@ -28,11 +28,19 @@ class ApiClient {
 
             if (!isSuccess) {
                 let errorMsg = `Backend reported failure: status=${data.status}`;
-                if (data.error) {
-                    if (typeof data.error === 'string') {
-                         errorMsg = data.error;
-                    } else if (typeof data.error === 'object' && data.error.message) {
-                        errorMsg = `${data.error.message} (Code: ${data.error.status_code})`;
+                
+                // Prioritize 'message' field as per new interface
+                if (data.message) {
+                    errorMsg = data.message;
+                } else {
+                    // Fallback to check for 'error' field (legacy/undeclared)
+                    const errorData = data as any;
+                    if (errorData.error) {
+                        if (typeof errorData.error === 'string') {
+                            errorMsg = errorData.error;
+                        } else if (typeof errorData.error === 'object' && errorData.error.message) {
+                            errorMsg = `${errorData.error.message} (Code: ${errorData.error.status_code})`;
+                        }
                     }
                 }
                 throw new Error(errorMsg);

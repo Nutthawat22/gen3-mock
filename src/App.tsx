@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Toaster, toast } from 'react-hot-toast';
 import { useLayoutState } from './hooks/useLayoutState';
 import { NavigationSidebar } from './components/layout/NavigationSidebar';
 import { MapEditPage } from './pages/MapEditPage';
@@ -12,11 +13,12 @@ function App() {
   const [activePage, setActivePage] = useState<import('./components/layout/NavigationSidebar').Page>('view');
 
   const handleSave = () => {
-    alert('Layout saved successfully!');
+    toast.success('Layout saved successfully!');
   };
 
   return (
     <div>
+      <Toaster position="top-right" />
       <NavigationSidebar
         activePage={activePage}
         onNavigate={setActivePage}
