@@ -1,7 +1,7 @@
 import React from 'react';
 import { Layer, Line, Circle, Group } from 'react-konva';
-import type { Zone, MapMetadata } from '../../../types/map-editor.types';
-import { worldToPixel } from '../../../utils/mapTransforms';
+import type { Zone, MapMetadata } from '../../../../types/map-editor.types';
+import { worldToPixel } from '../../../../utils/mapTransforms';
 
 interface ZonesLayerProps {
     zones: Zone[];

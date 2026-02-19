@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { MapAnnotations } from '../../types/map-editor.types';
+import type { MapAnnotations } from '../../../types/map-editor.types';
 
 interface ElementsListProps {
     annotations: MapAnnotations;

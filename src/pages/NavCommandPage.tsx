@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavCommandProvider } from '../contexts/NavCommandContext';
-import { NavToolbar } from '../components/navigation/NavToolbar';
-import { NavMapDisplay } from '../components/navigation/NavMapDisplay';
+import { NavToolbar } from '../components/features/navigation/NavToolbar';
+import { NavMapDisplay } from '../components/features/navigation/NavMapDisplay';
 
 export const NavCommandPage: React.FC = () => {
     return (

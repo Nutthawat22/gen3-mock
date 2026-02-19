@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ConnectionStatus } from '../common/ConnectionStatus';
+import { ConnectionStatus } from '../../../ui/ConnectionStatus';
 import type { CSSProperties } from 'react';
 
 interface ConnectionWidgetProps {

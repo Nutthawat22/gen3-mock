@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { DashboardCanvas } from '../components/dashboard/DashboardCanvas';
+import { DashboardCanvas } from '../components/features/dashboard/DashboardCanvas';
 import { DashboardToolbar } from '../components/layout/DashboardToolbar';
-import { ComponentLibrary } from '../components/dashboard/ComponentLibrary';
+import { ComponentLibrary } from '../components/features/dashboard/ComponentLibrary';
 import type { LayoutItem, ComponentType } from '../types/dashboard';
 
 interface DashboardEditPageProps {

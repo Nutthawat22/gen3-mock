@@ -1,4 +1,4 @@
-import { MultiRobotMapViewer } from '../map/MultiRobotMapViewer';
+import { MultiRobotMapViewer } from '../../../shared/map/MultiRobotMapViewer';
 import type { CSSProperties } from 'react';
 
 interface FleetMapWidgetProps {

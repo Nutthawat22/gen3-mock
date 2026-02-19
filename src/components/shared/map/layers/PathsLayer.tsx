@@ -1,7 +1,7 @@
 import React from 'react';
 import { Layer, Path as KonvaPath, Group, Circle, Line as KonvaLine } from 'react-konva';
-import type { Path, MapMetadata, Waypoint } from '../../../types/map-editor.types';
-import { worldToPixel, pixelToWorld } from '../../../utils/mapTransforms';
+import type { Path, MapMetadata, Waypoint } from '../../../../types/map-editor.types';
+import { worldToPixel, pixelToWorld } from '../../../../utils/mapTransforms';
 
 interface PathsLayerProps {
     paths: Path[];

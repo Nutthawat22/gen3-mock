@@ -1,6 +1,6 @@
 import React from 'react';
-import { MapCanvas } from '../editor/MapCanvas';
-import { useNavCommandContext } from '../../contexts/NavCommandContext';
+import { MapCanvas } from '../shared/map/MapCanvas';
+import { useNavCommandContext } from '../../../contexts/NavCommandContext';
 
 export const NavMapDisplay: React.FC = () => {
     const {

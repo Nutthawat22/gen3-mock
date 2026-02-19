@@ -1,5 +1,5 @@
 import React from 'react';
-import { DashboardCanvas } from '../components/dashboard/DashboardCanvas';
+import { DashboardCanvas } from '../components/features/dashboard/DashboardCanvas';
 import type { LayoutItem } from '../types/dashboard';
 
 interface DashboardPageProps {

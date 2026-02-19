@@ -1,5 +1,5 @@
 import React from 'react';
-import type { EditorState, Waypoint, Path } from '../../types/map-editor.types';
+import type { EditorState, Waypoint, Path } from '../../../types/map-editor.types';
 
 interface PropertiesPanelProps {
     selectedId: string;

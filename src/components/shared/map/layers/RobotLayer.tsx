@@ -1,8 +1,8 @@
 import React from 'react';
 import { Layer, Circle, Arrow } from 'react-konva';
 
-import type { MapMetadata } from '../../../types/map-editor.types';
-import { worldToPixel } from '../../../utils/mapTransforms';
+import type { MapMetadata } from '../../../../types/map-editor.types';
+import { worldToPixel } from '../../../../utils/mapTransforms';
 
 interface RobotLayerProps {
     pose: { x: number; y: number; yaw: number } | null;

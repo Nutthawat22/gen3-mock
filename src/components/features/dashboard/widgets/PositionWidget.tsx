@@ -1,5 +1,5 @@
-import { Card } from '../common/Card';
-import { DataRow } from '../common/DataRow';
+import { Card } from '../../../ui/Card';
+import { DataRow } from '../../../ui/DataRow';
 import type { CSSProperties } from 'react';
 
 interface PositionWidgetProps {

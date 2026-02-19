@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapEditor } from '../components/editor/MapEditor';
+import { MapEditor } from '../components/features/editor/MapEditor';
 
 interface MapEditPageProps {
     rosbridgeUrl?: string;

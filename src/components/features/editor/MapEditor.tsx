@@ -1,16 +1,17 @@
 import React, { useState, useCallback } from 'react';
+import { toast } from 'react-hot-toast';
 
-import { MapService } from '../../api/service/MapService';
+import { MapService } from '../../../api/service/MapService';
 import { v4 as uuidv4 } from 'uuid';
 import Konva from 'konva';
 import { MapCanvas } from './MapCanvas';
 import { ElementsList } from './ElementsList';
 import { PropertiesPanel } from './PropertiesPanel';
-import { useMapEditorState } from '../../contexts/MapEditorContext';
-import type { Waypoint, Path, Zone } from '../../types/map-editor.types';
-import { pixelToWorld } from '../../utils/mapTransforms';
+import { useMapEditorState } from '../../../contexts/MapEditorContext';
+import type { Waypoint, Path, Zone } from '../../../types/map-editor.types';
+import { pixelToWorld } from '../../../utils/mapTransforms';
 import { createApiPayload } from '../../shared/utils/exportUtils';
-import { useMapEditor } from '../../hooks/useMapEditor';
+import { useMapEditor } from '../../../hooks/useMapEditor';
 
 
 export const MapEditor: React.FC = () => {
@@ -57,7 +58,7 @@ export const MapEditor: React.FC = () => {
                 });
             }
         } else {
-            alert('Failed to load map from server.');
+            toast.error('Failed to load map from server.');
         }
     };
 
@@ -223,9 +224,11 @@ export const MapEditor: React.FC = () => {
         dispatch({ type: 'DELETE_SELECTED' });
     }, [dispatch]);
 
+
+
     const handleSaveMap = async () => {
         if (!mapName.trim()) {
-            alert('Please enter a map name');
+            toast.error('Please enter a map name');
             return;
         }
 
@@ -233,10 +236,12 @@ export const MapEditor: React.FC = () => {
             // Using the API-based save
             const payload = await createApiPayload(state, mapName);
             await MapService.saveMap(payload);
-            alert(`Map '${mapName}' saved successfully to server!`);
+            toast.success(`Map '${mapName}' saved successfully to server!`);
         } catch (error) {
             console.error('Failed to save map:', error);
-            alert('Failed to save map to server. See console for details.');
+            // Error is likely an object or string
+            const msg = error instanceof Error ? error.message : String(error);
+            toast.error(`Failed to save map: ${msg}`);
         }
     };
 
@@ -256,7 +261,7 @@ export const MapEditor: React.FC = () => {
                                 if (maps.length > 0) setSelectedMap(maps[0]);
                             } catch (e) {
                                 console.error("Failed to list maps via MapService:", e);
-                                alert("Failed to fetch map list from server.");
+                                toast.error("Failed to fetch map list from server.");
                             }
                         }}
                         className="text-xs bg-cyan-700 hover:bg-cyan-600 px-2 py-1 rounded text-white flex items-center gap-1"

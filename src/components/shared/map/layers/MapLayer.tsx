@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, Layer } from 'react-konva';
 import Konva from 'konva';
 import useImage from 'use-image';
-import type { MapMetadata } from '../../../types/map-editor.types';
+import type { MapMetadata } from '../../../../types/map-editor.types';
 
 interface MapLayerProps {
     image: string; // URL or base64 of the PGM image

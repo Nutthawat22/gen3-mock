@@ -1,13 +1,13 @@
 import type { ComponentDefinition } from '../types/dashboard';
-import { PositionWidget } from '../components/widgets/PositionWidget';
-import { VelocityWidget } from '../components/widgets/VelocityWidget';
-import { LaserScanWidget } from '../components/widgets/LaserScanWidget';
+import { PositionWidget } from '../components/features/dashboard/widgets/PositionWidget';
+import { VelocityWidget } from '../components/features/dashboard/widgets/VelocityWidget';
+import { LaserScanWidget } from '../components/features/dashboard/widgets/LaserScanWidget';
 
-import { MapWidget } from '../components/widgets/MapWidget';
-import { FleetMapWidget } from '../components/widgets/FleetMapWidget';
-import { ConnectionWidget } from '../components/widgets/ConnectionWidget';
-import { MapManagerWidget } from '../components/widgets/MapManagerWidget';
-import { Joystick } from '../components/widgets/Joystick';
+import { MapWidget } from '../components/features/dashboard/widgets/MapWidget';
+import { FleetMapWidget } from '../components/features/dashboard/widgets/FleetMapWidget';
+import { ConnectionWidget } from '../components/features/dashboard/widgets/ConnectionWidget';
+import { MapManagerWidget } from '../components/features/dashboard/widgets/MapManagerWidget';
+import { Joystick } from '../components/features/dashboard/widgets/Joystick';
 
 export const COMPONENT_REGISTRY: ComponentDefinition[] = [
   {

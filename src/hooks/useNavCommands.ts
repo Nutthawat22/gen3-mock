@@ -6,6 +6,7 @@ import { occupancyGridToDataURL } from '../utils/mapParsers';
 import { useMapEditor } from '../hooks/useMapEditor';
 import type { MapMetadata, Waypoint } from '../types/map-editor.types';
 import type { GoalPose } from '@/api/model/RobotInterfaces';
+import { toast } from 'react-hot-toast';
 
 export function useNavCommands() {
     const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
@@ -58,7 +59,7 @@ export function useNavCommands() {
             }
         } catch (e) {
             console.error("Failed to list maps via MapService:", e);
-            alert("Failed to fetch map list from server.");
+            toast.error("Failed to fetch map list from server.");
         }
     };
 
@@ -79,11 +80,12 @@ export function useNavCommands() {
                 } else {
                     setWaypoints([]);
                 }
+                toast.success(`Map '${selectedMapName}' loaded successfully`);
             }
 
         } catch (e: any) {
             console.error(e);
-            alert(`Failed to load map: ${e.message}`);
+            toast.error(`Failed to load map: ${e.message}`);
         } finally {
             setIsLoading(false);
         }
@@ -109,11 +111,12 @@ export function useNavCommands() {
         try {
             await NavigationService.sendGoal(goal);
             console.log("[NavCommands] Goal sent successfully.");
+            toast.success(`Navigation goal sent: ${target.name}`);
         } catch (e: any) {
             console.error("[NavCommands] Failed to send goal:", e);
             const errorMsg = e.message || String(e);
             setNavStatus(`Failed: ${errorMsg}`);
-            alert(`Failed to send navigation goal:\n\n${errorMsg}\n\nCheck browser console for details.`);
+            toast.error(`Failed to send navigation goal: ${errorMsg}`);
         }
     };
 
@@ -122,9 +125,11 @@ export function useNavCommands() {
         try {
             await NavigationService.stop();
             setNavStatus('Stopped (Manual)');
+            toast.success('Navigation stopped');
         } catch (e: any) {
             console.error("[NavCommands] Failed to stop:", e);
             setNavStatus(`Stop Failed: ${e.message}`);
+            toast.error(`Stop Failed: ${e.message}`);
         }
     };
 

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Stage } from 'react-konva';
 import Konva from 'konva';
-import type { MapMetadata, EditorMode, Waypoint, Path, Zone } from '../../types/map-editor.types';
+import type { MapMetadata, EditorMode, Waypoint, Path, Zone } from '../../../types/map-editor.types';
 import { MapLayer } from './layers/MapLayer';
 import { WaypointsLayer } from './layers/WaypointsLayer';
 import { PathsLayer } from './layers/PathsLayer';

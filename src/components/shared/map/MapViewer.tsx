@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { webSocketService } from '../../api/service/WebSocketService';
-import type { OccupancyGrid } from '../../types/map-editor.types';
+import { webSocketService } from '../../../api/service/WebSocketService';
+import type { OccupancyGrid } from '../../../types/map-editor.types';
 
 interface MapViewerProps {
     mapData: OccupancyGrid | null;

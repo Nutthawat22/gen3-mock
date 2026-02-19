@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { COMPONENT_REGISTRY } from '../../config/componentRegistry';
+import { COMPONENT_REGISTRY } from '../../../config/componentRegistry';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface ComponentLibraryProps {

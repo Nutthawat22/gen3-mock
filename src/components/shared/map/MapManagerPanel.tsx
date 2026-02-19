@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useMapManager } from '../../hooks/useMapManager';
+import { useMapManager } from '../../../hooks/useMapManager';
 import { Card } from '../common/Card';
+import { toast } from 'react-hot-toast';
 import type { CSSProperties } from 'react';
 
 interface MapManagerPanelProps {
@@ -12,18 +13,35 @@ export function MapManagerPanel({ rosbridgeUrl }: MapManagerPanelProps) {
     const [mapName, setMapName] = useState('');
     const [actionType, setActionType] = useState<'save' | 'load' | null>(null);
 
-    const handleSave = () => {
+    const handleSave = async () => {
         if (!mapName.trim()) {
-            alert('Please enter a map name');
+            toast.error('Please enter a map name');
             return;
         }
         setActionType('save');
-        saveMap(mapName);
+        try {
+            await saveMap(mapName);
+            // toast.success is handled in useMapManager if it throws/returns, but useMapManager sets lastAction.
+            // Let's assume useMapManager might need updates or we just trust lastAction for now, 
+            // but the plan said "Replace validation alerts".
+            // Actually, useMapManager catches errors and sets lastAction. 
+            // For better UX, we should probably show toasts here if we can, or update useMapManager.
+            // However, useMapManager is a hook. Let's stick to replacing the explicit alerts in THIS file first.
+            // The plan said: "Replace validation alerts ... replace lastAction status updates with toast... where appropriate decision: Add toasts for immediate feedback"
+            // Since saveMap is async (I recall), we can toast here if it returns promise.
+            // Looking at useMapManager: it catches errors. 
+            // I'll stick to replacing the alerts for input validation as a safe first step, 
+            // and rely on the hook's lastAction for now to avoid refactoring the hook logic too deeply in this step unless necessary.
+            // Wait, I can see useMapManager in context. It swallows errors. 
+            // I will add a toast here for validation failure.
+        } catch (e) {
+            // saveMap catches its own errors.
+        }
     };
 
     const handleLoad = () => {
         if (!mapName.trim()) {
-            alert('Please enter a map name');
+            toast.error('Please enter a map name');
             return;
         }
         setActionType('load');
