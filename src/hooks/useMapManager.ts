@@ -1,26 +1,9 @@
 import { useCallback, useState, useRef } from 'react';
 import { MapService } from '../api/service/MapService';
 
-
-
 interface MapManagerProps {
   rosbridgeUrl: string;
 }
-
-// interface OccupancyGrid {
-//   header: any;
-//   info: {
-//     resolution: number;
-//     width: number;
-//     height: number;
-//     origin: {
-//       position: { x: number; y: number; z: number };
-//       orientation: { x: number; y: number; z: number; w: number };
-//     };
-
-//   };
-//   data: number[];
-// }
 
 export function useMapManager({ rosbridgeUrl: _rosbridgeUrl }: MapManagerProps) {
   const [lastAction, setLastAction] = useState<string>('');
@@ -29,9 +12,6 @@ export function useMapManager({ rosbridgeUrl: _rosbridgeUrl }: MapManagerProps) 
   const [connected, _setConnected] = useState(false);
   const currentMapNameRef = useRef<string>('');
   const mapRootRef = useRef<string>('');
-
-
-
   const saveMap = useCallback(async (mapName: string) => {
     if (!mapName.trim()) {
       setLastAction('❌ Map name required');
@@ -133,13 +113,11 @@ export function useMapManager({ rosbridgeUrl: _rosbridgeUrl }: MapManagerProps) 
                    responseData = [];
                 }
 
-                // Handle new format { root: "...", maps: [...] }
                 if (responseData && typeof responseData === 'object' && !Array.isArray(responseData) && responseData.maps) {
                     mapRootRef.current = responseData.root || '';
                     console.log(`✅ [DEBUG] Updated Map Root: ${mapRootRef.current}`);
                     resolve(responseData.maps);
                 } 
-                // Handle legacy/simple format [ "map1", ... ]
                 else if (Array.isArray(responseData)) {
                     resolve(responseData);
                 }
@@ -166,10 +144,8 @@ export function useMapManager({ rosbridgeUrl: _rosbridgeUrl }: MapManagerProps) 
         args: {}
       }));
 
-      // Timeout fallback
       setTimeout(() => {
         wsRef.current?.removeEventListener('message', handleListResponse);
-        // resolve([]); // Don't reject, just return empty to avoid crashing UI
       }, 5000);
     });
   }, [connected]);
@@ -177,7 +153,6 @@ export function useMapManager({ rosbridgeUrl: _rosbridgeUrl }: MapManagerProps) 
   return { saveMap, loadSlamMap, loadStaticMap, listMaps, loading, lastAction, connected, mapRoot: mapRootRef.current };
 }
 
-// Helper for async callbacks
 function useCallbackAsync<T extends (...args: any[]) => Promise<any>>(callback: T, deps: any[]) {
     return useCallback(callback, deps);
 }

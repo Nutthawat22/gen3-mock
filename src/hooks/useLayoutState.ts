@@ -25,7 +25,6 @@ export function useLayoutState() {
     }
   });
 
-  // Save to localStorage whenever layout changes
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
@@ -39,7 +38,7 @@ export function useLayoutState() {
       const newItem: LayoutItem = {
         i: `item-${prev?.nextId || 0}`,
         x: 0,
-        y: Infinity, // Place at bottom
+        y: Infinity,
         w: defaultSize.w,
         h: defaultSize.h,
         minW: defaultSize.minW,
