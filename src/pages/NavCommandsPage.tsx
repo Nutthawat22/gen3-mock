@@ -4,34 +4,25 @@ import type { MapMetadata, Waypoint } from '../types/map-editor.types';
 import { occupancyGridToDataURL } from '../utils/mapParsers';
 import { MapService } from '../api/service/MapService';
 import { webSocketService } from '../api/service/WebSocketService';
+import { useMapEditor } from '../hooks/useMapEditor';
 import type { GoalPose } from '@/api/model/RobotInterfaces';
+import { NavigationService } from '../api/service/NavigationService';
 
 
 export const NavCommandsPage: React.FC = () => {
-    // ROS & State
-    // const { loading: mapLoading } = useMapManager({ rosbridgeUrl: AppConfig.WS_BASE_URL });
     const [waypoints, setWaypoints] = useState<Waypoint[]>([]);
 
-    // Config Selection
     const [availableMaps, setAvailableMaps] = useState<string[]>([]);
     const [selectedMapName, setSelectedMapName] = useState('');
     const [isLoading, setIsLoading] = useState(false);
 
-    // Map Data
     const [mapImage, setMapImage] = useState<string | null>(null);
     const [mapMetadata, setMapMetadata] = useState<MapMetadata | null>(null);
 
-    // Robot State
     const [robotPose, setRobotPose] = useState<{ x: number, y: number, yaw: number } | null>(null);
     const [navStatus, setNavStatus] = useState<string>('Idle');
 
-    // Command State
     const [selectedWaypointId, setSelectedWaypointId] = useState<string | null>(null);
-
-
-    // ...
-
-    // 1. Fetch Map List manual trigger (Matches MapEditor approach)
     const fetchMapList = async () => {
         try {
             const maps = await MapService.getMapList();
@@ -45,27 +36,7 @@ export const NavCommandsPage: React.FC = () => {
         }
     };
 
-    // Remove auto-fetch if we want purely manual, or keep it. MapEditor has manual button.
-    // We'll keep the useEffect but make it use MapService if we want auto-load on mount, 
-    // OR just rely on the button as requested. 
-    // The user said "implement the same 'get map list' button". 
-    // I will add the button and optional auto-fetch.
-
     useEffect(() => {
-        // Optional: Auto-fetch on mount
-        fetchMapList();
-    }, []);
-
-
-    // ... inside return ...
-
-
-
-    // ...
-
-    // 2. Robot Odometry & Map Subscription via WebSocketService
-    useEffect(() => {
-        // Connect Odom
         const unsubOdom = webSocketService.subscribeOdom((data: { x: number; y: number; yaw: number }) => {
             setRobotPose({
                 x: data.x,
@@ -74,12 +45,8 @@ export const NavCommandsPage: React.FC = () => {
             });
         });
 
-        // Connect Map
-        const unsubMap = webSocketService.subscribeMap((data: any) => { // data is OccupancyGrid but using any to avoid type collision with local interface if exists, or imported one. 
-            // actually we imported MapMetadata etc, but OccupancyGrid might not be imported. 
-            // Let's check imports.
+        const unsubMap = webSocketService.subscribeMap((data: any) => {
             console.log("Received map update from WebSocketService");
-            // Convert the typed OccupancyGrid to the format expected by our parser (which is basically the same)
             const result = occupancyGridToDataURL(data);
             if (result) {
                 setMapImage(result.dataUrl);
@@ -106,16 +73,26 @@ export const NavCommandsPage: React.FC = () => {
         };
     }, []);
 
-    // 3. Load Map & Config (Using MapService - HTTP API)
+    const { loadMap } = useMapEditor();
+
     const handleLoadConfig = async () => {
         if (!selectedMapName) return;
         setIsLoading(true);
         try {
-            // 1. Tell API to load the map (this triggers /map update via ROS on backend)
             await MapService.loadMap(selectedMapName);
+            const result = await loadMap(selectedMapName);
 
-            // We no longer fetch from API directly here. We rely on the /map subscription above.
-            setWaypoints([]);
+            if (result) {
+                setMapImage(result.dataUrl);
+                setMapMetadata(result.metadata);
+
+                if (result.annotations && Array.isArray(result.annotations.waypoints)) {
+                    setWaypoints(result.annotations.waypoints);
+                    console.log(`[NavCommands] Loaded ${result.annotations.waypoints.length} waypoints.`);
+                } else {
+                    setWaypoints([]);
+                }
+            }
 
         } catch (e: any) {
             console.error(e);
@@ -125,10 +102,7 @@ export const NavCommandsPage: React.FC = () => {
         }
     };
 
-
-
-    // 4. Send Navigation Command (Goal Pose)
-    const sendNavGoal = () => {
+    const sendNavGoal = async () => {
         console.log("[NavCommands] Attempting to send navigation goal...");
 
         if (!selectedWaypointId) {
@@ -146,8 +120,6 @@ export const NavCommandsPage: React.FC = () => {
         console.log(`[NavCommands] Position: (x=${target.position.x}, y=${target.position.y}), Theta: ${target.orientation}`);
 
         setNavStatus(`Navigating to ${target.name}...`);
-
-        // geometry_msgs/PoseStamped
         const goal: GoalPose = {
             pos_x: target.position.x,
             pos_y: target.position.y,
@@ -158,26 +130,38 @@ export const NavCommandsPage: React.FC = () => {
             ori_w: Math.cos(target.orientation / 2)
         };
 
-        console.log("[NavCommands] Publishing to /goal_pose:", JSON.stringify(goal, null, 2));
-        console.log("[NavCommands] Publish executed.");
+        try {
+            console.log("[NavCommands] Sending goal via NavigationService:", JSON.stringify(goal, null, 2));
+            await NavigationService.sendGoal(goal);
+            console.log("[NavCommands] Goal sent successfully.");
+        } catch (e: any) {
+            console.error("[NavCommands] Failed to send goal:", e);
+            const errorMsg = e.message || String(e);
+            setNavStatus(`Failed: ${errorMsg}`);
+            alert(`Failed to send navigation goal:\n\n${errorMsg}\n\nCheck browser console for details.`);
+        }
     };
 
-    const handleStop = () => {
-
-        setNavStatus('Stopped (Manual)');
+    const handleStop = async () => {
+        setNavStatus('Stopping...');
+        try {
+            await NavigationService.stop();
+            setNavStatus('Stopped (Manual)');
+        } catch (e: any) {
+            console.error("[NavCommands] Failed to stop:", e);
+            setNavStatus(`Stop Failed: ${e.message}`);
+        }
     };
 
 
 
     return (
         <div className="flex h-screen w-full bg-gray-900 text-white overflow-hidden">
-            {/* Left Control Panel */}
             <aside className="w-80 flex-none bg-gray-800 border-r border-gray-700 flex flex-col p-4 z-10">
                 <h1 className="text-xl font-bold mb-4 flex items-center gap-2">
                     Navigation
                 </h1>
 
-                {/* Configuration Section */}
                 <div className="bg-gray-700 rounded p-3 mb-6">
                     <h2 className="text-sm font-semibold text-gray-300 mb-2">1. Connection & Config</h2>
                     <div className="mb-3">
@@ -214,7 +198,6 @@ export const NavCommandsPage: React.FC = () => {
 
                 </div>
 
-                {/* Command Section */}
                 <div className="flex-1 flex flex-col min-h-0">
                     <h2 className="text-sm font-semibold text-gray-300 mb-2">2. Select Destination</h2>
 
@@ -242,7 +225,6 @@ export const NavCommandsPage: React.FC = () => {
                         )}
                     </div>
 
-                    {/* Action Panel */}
                     <div className="bg-gray-700 rounded p-4">
                         <div className="mb-4">
                             <div className="text-xs text-gray-400 mb-1">Status</div>
@@ -270,7 +252,6 @@ export const NavCommandsPage: React.FC = () => {
                 </div>
             </aside>
 
-            {/* Right Map Canvas */}
             < main className="flex-1 bg-black relative" >
                 {mapImage && mapMetadata ? (
                     <MapCanvas
